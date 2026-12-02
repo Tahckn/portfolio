@@ -1,0 +1,238 @@
+---
+// Scattered points settle into a layered, connected structure: problem → system.
+// Three.js is loaded only when the scene is near the viewport.
+---
+
+<div class="scene" data-system-scene aria-hidden="true"></div>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+  }
+  .scene :global(canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+
+<script>
+  const COLS = 6;
+  const ROWS = 5;
+  const LAYERS = 4;
+  const STEP = 1;
+  const LAYER_GAP = 1.15;
+  const SETTLE = 2.6; // seconds for the whole structure to form
+  const DELAY = 0.35;
+
+  const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const clamp01 = (t: number) => Math.min(Math.max(t, 0), 1);
+
+  // Deterministic random so the "mess" looks the same on every visit.
+  let seed = 7;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  async function mount(host: HTMLElement) {
+    const THREE = await import('three');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let renderer: InstanceType<typeof THREE.WebGLRenderer>;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    const pivot = new THREE.Group();
+    scene.add(pivot);
+
+    // Node positions
+    type Node = { target: InstanceType<typeof THREE.Vector3>; start: InstanceType<typeof THREE.Vector3>; delay: number };
+    const nodes: Node[] = [];
+    const index = (c: number, r: number, l: number) => l * COLS * ROWS + r * COLS + c;
+    for (let l = 0; l < LAYERS; l++) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const target = new THREE.Vector3(
+            (c - (COLS - 1) / 2) * STEP,
+            (l - (LAYERS - 1) / 2) * LAYER_GAP,
+            (r - (ROWS - 1) / 2) * STEP,
+          );
+          const dir = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).normalize();
+          const start = dir.multiplyScalar(2.5 + rand() * 4);
+          nodes.push({ target, start, delay: l * 0.18 + rand() * 0.35 });
+        }
+      }
+    }
+
+    // Edges: grid neighbours inside each layer, plus some vertical links.
+    const edges: [number, number][] = [];
+    for (let l = 0; l < LAYERS; l++) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const i = index(c, r, l);
+          if (c < COLS - 1) edges.push([i, index(c + 1, r, l)]);
+          if (r < ROWS - 1) edges.push([i, index(c, r + 1, l)]);
+          if (l < LAYERS - 1 && (c + r) % 2 === 0) edges.push([i, index(c, r, l + 1)]);
+        }
+      }
+    }
+
+    // A single highlighted route through the layers.
+    const route = [index(0, 4, 0), index(1, 4, 0), index(1, 3, 0), index(1, 3, 1), index(2, 3, 1), index(3, 3, 1), index(3, 2, 1), index(3, 2, 2), index(4, 2, 2), index(4, 1, 2), index(4, 1, 3), index(5, 1, 3), index(5, 0, 3)];
+    const routeSet = new Set(route);
+
+    let colors = {
+      ink: new THREE.Color(css('--ink')),
+      line: new THREE.Color(css('--ink-3')),
+      accent: new THREE.Color(css('--accent')),
+    };
+
+    const cube = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    const nodeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const mesh = new THREE.InstancedMesh(cube, nodeMat, nodes.length);
+    pivot.add(mesh);
+
+    const paintNodes = () => {
+      nodes.forEach((_, i) => mesh.setColorAt(i, routeSet.has(i) ? colors.accent : colors.ink));
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    };
+    paintNodes();
+
+    const linePositions = new Float32Array(edges.length * 6);
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
+    const lineMat = new THREE.LineBasicMaterial({ color: colors.line, transparent: true, opacity: 0 });
+    pivot.add(new THREE.LineSegments(lineGeo, lineMat));
+
+    const routePositions = new Float32Array((route.length - 1) * 6);
+    const routeGeo = new THREE.BufferGeometry();
+    routeGeo.setAttribute('position', new THREE.BufferAttribute(routePositions, 3));
+    const routeMat = new THREE.LineBasicMaterial({ color: colors.accent, transparent: true, opacity: 0 });
+    pivot.add(new THREE.LineSegments(routeGeo, routeMat));
+
+    const current = nodes.map(() => new THREE.Vector3());
+    const dummy = new THREE.Object3D();
+
+    const pose = (t: number) => {
+      nodes.forEach((n, i) => {
+        const p = ease(clamp01((t - n.delay) / (SETTLE - 0.9)));
+        current[i]!.copy(n.start).lerp(n.target, p);
+        dummy.position.copy(current[i]!);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+
+      edges.forEach(([a, b], k) => {
+        current[a]!.toArray(linePositions, k * 6);
+        current[b]!.toArray(linePositions, k * 6 + 3);
+      });
+      lineGeo.attributes.position!.needsUpdate = true;
+      for (let k = 0; k < route.length - 1; k++) {
+        current[route[k]!]!.toArray(routePositions, k * 6);
+        current[route[k + 1]!]!.toArray(routePositions, k * 6 + 3);
+      }
+      routeGeo.attributes.position!.needsUpdate = true;
+
+      lineMat.opacity = 0.55 * clamp01((t - SETTLE * 0.7) / 0.6);
+      routeMat.opacity = clamp01((t - SETTLE) / 0.5);
+    };
+
+    const resize = () => {
+      const { clientWidth: w, clientHeight: h } = host;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      const aspect = w / h;
+      const span = 8.8;
+      camera.left = (-span * aspect) / 2;
+      camera.right = (span * aspect) / 2;
+      camera.top = span / 2;
+      camera.bottom = -span / 2;
+      camera.zoom = aspect < 1 ? aspect : 1;
+      camera.updateProjectionMatrix();
+    };
+    camera.position.set(9, 6.5, 9);
+    camera.lookAt(0, 0, 0);
+
+    const recolor = () => {
+      colors = { ink: new THREE.Color(css('--ink')), line: new THREE.Color(css('--ink-3')), accent: new THREE.Color(css('--accent')) };
+      lineMat.color.copy(colors.line);
+      routeMat.color.copy(colors.accent);
+      paintNodes();
+      renderer.render(scene, camera);
+    };
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
+
+    resize();
+
+    if (reduced) {
+      pose(99);
+      renderer.render(scene, camera);
+      new ResizeObserver(() => {
+        resize();
+        renderer.render(scene, camera);
+      }).observe(host);
+      return;
+    }
+    new ResizeObserver(resize).observe(host);
+
+    // Pointer tilt
+    const tilt = { x: 0, y: 0 };
+    const aim = { x: 0, y: 0 };
+    window.addEventListener('pointermove', (e) => {
+      aim.x = (e.clientX / window.innerWidth - 0.5) * 0.5;
+      aim.y = (e.clientY / window.innerHeight - 0.5) * 0.25;
+    });
+
+    let running = false;
+    let last = performance.now();
+    let clock = -DELAY;
+    const tick = (now: number) => {
+      if (!running) return;
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      clock += dt;
+      tilt.x += (aim.x - tilt.x) * 0.05;
+      tilt.y += (aim.y - tilt.y) * 0.05;
+      pivot.rotation.y = clock * 0.06 + tilt.x;
+      pivot.rotation.x = tilt.y;
+      pose(clock);
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      running = false;
+    };
+    new IntersectionObserver(([entry]) => (entry?.isIntersecting ? start() : stop())).observe(host);
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-system-scene]').forEach((host) => {
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          io.disconnect();
+          void mount(host);
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    io.observe(host);
+  });
+</script>

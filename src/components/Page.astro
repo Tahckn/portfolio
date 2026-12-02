@@ -1,0 +1,881 @@
+---
+import Base from '../layouts/Base.astro';
+import SystemScene from './SystemScene.astro';
+import type { Locale } from '../i18n/types';
+import { en } from '../i18n/en';
+import { tr } from '../i18n/tr';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = locale === 'tr' ? tr : en;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const home = locale === 'tr' ? `${base}/tr/` : `${base}/`;
+const otherHref = locale === 'tr' ? `${base}/` : `${base}/tr/`;
+const otherLang = locale === 'tr' ? 'en' : 'tr';
+const pad = (n: number) => String(n).padStart(2, '0');
+const lenses = ['problem', 'analysis', 'design', 'architecture'] as const;
+---
+
+<Base locale={locale} title={t.meta.title} description={t.meta.description}>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="name" href={home}>Taha Çeken</a>
+      <nav aria-label="Primary">
+        <a href="#approach">{t.nav.approach}</a>
+        <a href="#work">{t.nav.work}</a>
+        <a href="#about">{t.nav.about}</a>
+        <a href="#contact">{t.nav.contact}</a>
+        <a class="lang" href={otherHref} hreflang={otherLang} lang={otherLang}>{t.nav.switchTo}</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap">
+        <div class="hud mono" aria-label="Status">
+          <span>{t.hero.hud.place}</span>
+          <span class="hud-coords">{t.hero.hud.coords}</span>
+          <span>{t.hero.hud.timeLabel} <time data-clock>--:--:--</time></span>
+          <span class="hud-now"><i aria-hidden="true"></i>{t.hero.hud.now}</span>
+        </div>
+
+        <div class="hero-grid">
+          <div class="hero-text">
+            <p class="kicker mono">{t.hero.kicker}</p>
+            <h1 class="display hero-title">
+              {t.hero.titleLines.map((line) => <span>{line}</span>)}
+            </h1>
+            <p class="lede">{t.hero.lede}</p>
+          </div>
+          <div class="hero-scene">
+            <SystemScene />
+          </div>
+        </div>
+
+        <ol class="disciplines">
+          {
+            t.hero.disciplines.map((d, i) => (
+              <li>
+                <span class="mono">{pad(i + 1)}</span>
+                {d}
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </section>
+
+    <!-- Approach -->
+    <section id="approach" class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="idx">01</span>
+          <h2>{t.approach.heading}</h2>
+        </div>
+        <p class="intro reveal">{t.approach.intro}</p>
+        <ol class="steps">
+          {
+            t.approach.steps.map((s, i) => (
+              <li class="reveal" style={`transition-delay:${i * 70}ms`}>
+                <span class="step-dot" aria-hidden="true" />
+                <span class="mono step-num">{pad(i + 1)}</span>
+                <h3 class="display">{s.name}</h3>
+                <p class="question">{s.question}</p>
+                <p class="body">{s.body}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </section>
+
+    <!-- Work -->
+    <section id="work" class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="idx">02</span>
+          <h2>{t.work.heading}</h2>
+        </div>
+        <p class="intro reveal">{t.work.intro}</p>
+
+        <div class="cases">
+          {
+            t.work.cases.map((c, i) => (
+              <details class="case reveal" id={c.id}>
+                <summary>
+                  <span class="mono case-num">{pad(i + 1)}</span>
+                  <span class="case-main">
+                    <span class="case-title">{c.title}</span>
+                    <span class="case-summary">{c.summary}</span>
+                  </span>
+                  <span class="case-tags mono">{c.disciplines.join(' · ')}</span>
+                  <span class="case-toggle" aria-hidden="true" />
+                  <span class="sr-only">{t.work.open}</span>
+                </summary>
+
+                <div class="case-body">
+                  <div class="lenses">
+                    {lenses.map((k, j) => (
+                      <div class="lens">
+                        <p class="lens-label mono">
+                          <span>{pad(j + 1)}</span> {t.work.labels[k]}
+                        </p>
+                        <p>{c[k]}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div class="outcome">
+                    <p class="lens-label mono">{t.work.labels.outcome}</p>
+                    <dl>
+                      {c.outcome.map((m) => (
+                        <div>
+                          <dt class="display">{m.value}</dt>
+                          <dd>{m.label}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </div>
+              </details>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section id="about" class="section">
+      <div class="wrap about">
+        <div class="about-intro">
+          <div class="section-head reveal">
+            <span class="idx">03</span>
+            <h2>{t.about.heading}</h2>
+          </div>
+          {t.about.paragraphs.map((p) => <p class="about-p reveal">{p}</p>)}
+          <p class="skills reveal">
+            <span class="mono">{t.about.skills.label}</span>
+            {t.about.skills.value}
+          </p>
+        </div>
+
+        <div class="about-path">
+          <h3 class="path-head mono reveal">{t.about.timelineHeading}</h3>
+          <ol class="timeline">
+            {
+              t.about.timeline.map((e, i) => (
+                <li class:list={['reveal', e.kind, { current: i === 0 }]}>
+                  <span class="tl-period mono">{e.period}</span>
+                  <span class="tl-marker" aria-hidden="true" />
+                  <div class="tl-body">
+                    <p class="tl-title">{e.title}</p>
+                    <p class="tl-place">{e.place}</p>
+                    {e.note && <p class="tl-note">{e.note}</p>}
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="section contact">
+      <div class="wrap">
+        <span class="idx mono">04</span>
+        <h2 class="display contact-title reveal">{t.contact.heading}</h2>
+        <p class="contact-body reveal">{t.contact.body}</p>
+        <a class="email reveal" href={`mailto:${t.contact.email}`}>
+          <span>{t.contact.email}</span>
+          <span class="arrow" aria-hidden="true">→</span>
+        </a>
+        <ul class="links mono">
+          {
+            t.contact.links.map((l) => (
+              <li>
+                <a href={l.href} rel="me noopener" target="_blank">
+                  {l.label} ↗
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot mono">
+    <span>© {new Date().getFullYear()} Taha Çeken</span>
+    <span>{t.footer}</span>
+  </footer>
+</Base>
+
+<script>
+  // Local time in Kayseri for the status line.
+  const clock = document.querySelector<HTMLTimeElement>('[data-clock]');
+  if (clock) {
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Istanbul',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const update = () => (clock.textContent = fmt.format(new Date()));
+    update();
+    setInterval(update, 1000);
+  }
+
+  // Fade sections in as they enter the viewport.
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      });
+    },
+    { rootMargin: '0px 0px -8% 0px' },
+  );
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  // Opening a case from a link (#id) expands it.
+  const openFromHash = () => {
+    const el = location.hash && document.getElementById(location.hash.slice(1));
+    if (el instanceof HTMLDetailsElement) el.open = true;
+  };
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
+</script>
+
+<style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* ---------- Header ---------- */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    gap: 16px;
+  }
+  .name {
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2.4vw, 28px);
+    font-size: 14px;
+  }
+  nav a {
+    text-decoration: none;
+    color: var(--ink-2);
+  }
+  nav a:hover {
+    color: var(--ink);
+  }
+  nav .lang {
+    font-family: var(--font-mono);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    padding: 1px 8px;
+    border-radius: 4px;
+  }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    padding: 20px 0 clamp(32px, 5vw, 56px);
+  }
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    font-size: 12px;
+    color: var(--ink-3);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .hud time {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-now {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .hud-now i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2.4s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 10px transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hud-now i {
+      animation: none;
+    }
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 64px);
+    padding: clamp(40px, 7vw, 104px) 0 clamp(40px, 6vw, 88px);
+  }
+  .kicker {
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .hero-title {
+    margin-top: 16px;
+    font-size: clamp(52px, 7.6vw, 128px);
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-title span:last-child {
+    color: var(--accent-ink);
+  }
+  .lede {
+    margin-top: clamp(20px, 2.5vw, 32px);
+    max-width: 42ch;
+    font-size: clamp(17px, 1.4vw, 20px);
+    color: var(--ink-2);
+  }
+  .hero-scene {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    max-width: 560px;
+    justify-self: end;
+  }
+
+  .disciplines {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--ink);
+  }
+  .disciplines li {
+    padding: 14px 16px 0;
+    font-weight: 500;
+    border-left: 1px solid var(--line);
+  }
+  .disciplines li:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .disciplines .mono {
+    display: block;
+    font-size: 12px;
+    color: var(--accent-ink);
+    font-weight: 400;
+    margin-bottom: 2px;
+  }
+
+  .intro {
+    color: var(--ink-2);
+    max-width: 56ch;
+    font-size: clamp(17px, 1.4vw, 19px);
+    margin: -16px 0 clamp(40px, 6vw, 72px);
+  }
+
+  /* ---------- Approach ---------- */
+  .steps {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: relative;
+  }
+  .steps::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 5px;
+    height: 1px;
+    background: var(--ink);
+  }
+  .steps li {
+    position: relative;
+    padding: 32px 20px 0 0;
+  }
+  .step-dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 11px;
+    height: 11px;
+    background: var(--bg);
+    border: 1px solid var(--ink);
+  }
+  .steps li:last-child .step-dot {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .step-num {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .steps h3 {
+    margin-top: 6px;
+    font-size: clamp(30px, 2.8vw, 44px);
+  }
+  .question {
+    margin-top: 12px;
+    font-weight: 500;
+  }
+  .steps .body {
+    margin-top: 8px;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+
+  /* ---------- Work ---------- */
+  .cases {
+    border-bottom: 1px solid var(--ink);
+  }
+  .case {
+    border-top: 1px solid var(--ink);
+  }
+  .case summary {
+    list-style: none;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) minmax(0, 240px) 32px;
+    gap: 16px;
+    align-items: baseline;
+    padding: clamp(20px, 3vw, 32px) 0;
+    transition: padding 0.3s ease;
+  }
+  .case summary::-webkit-details-marker {
+    display: none;
+  }
+  .case summary:hover .case-title {
+    color: var(--accent-ink);
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .case summary:hover {
+      padding-left: 8px;
+    }
+  }
+  .case-num {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .case-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .case-title {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    font-weight: 600;
+    font-size: clamp(24px, 3vw, 44px);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    transition: color 0.2s;
+    text-wrap: balance;
+  }
+  .case-summary {
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  .case-tags {
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .case-toggle {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    align-self: center;
+    justify-self: end;
+  }
+  .case-toggle::before,
+  .case-toggle::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1.5px;
+    background: var(--ink);
+    transition: transform 0.3s ease;
+  }
+  .case-toggle::after {
+    transform: rotate(90deg);
+  }
+  .case[open] .case-toggle::after {
+    transform: rotate(0deg);
+  }
+  .case-body {
+    display: grid;
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+    gap: clamp(24px, 4vw, 56px);
+    padding: 0 0 clamp(32px, 5vw, 56px) 72px;
+  }
+  .lenses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    align-self: start;
+  }
+  .lens {
+    background: var(--bg);
+    padding: 20px;
+  }
+  .lens p:last-child {
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  .lens-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+    margin-bottom: 8px;
+  }
+  .lens-label span {
+    color: var(--accent-ink);
+  }
+  .outcome dl {
+    display: grid;
+    gap: 16px;
+  }
+  .outcome dl > div {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .outcome dt {
+    font-size: clamp(44px, 4.6vw, 72px);
+    color: var(--accent-ink);
+  }
+  .outcome dd {
+    margin-top: 6px;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+
+  /* ---------- About ---------- */
+  .about {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(32px, 6vw, 96px);
+  }
+  .about-p {
+    font-size: clamp(19px, 1.8vw, 24px);
+    line-height: 1.45;
+    max-width: 34ch;
+  }
+  .about-p + .about-p {
+    margin-top: 20px;
+    color: var(--ink-2);
+  }
+  .skills {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-2);
+    font-size: 15px;
+    max-width: 52ch;
+  }
+  .skills .mono {
+    display: block;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+    margin-bottom: 6px;
+  }
+  .path-head {
+    font-size: 12px;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+    margin-bottom: 20px;
+    padding-top: clamp(0px, 1vw, 12px);
+  }
+  .timeline {
+    list-style: none;
+    padding: 0;
+    position: relative;
+  }
+  .timeline li {
+    display: grid;
+    grid-template-columns: 112px 24px minmax(0, 1fr);
+    position: relative;
+    padding-bottom: 28px;
+  }
+  .timeline li::before {
+    content: '';
+    position: absolute;
+    left: 123px;
+    top: 10px;
+    bottom: -10px;
+    width: 1px;
+    background: var(--line);
+  }
+  .timeline li:last-child::before {
+    display: none;
+  }
+  .tl-period {
+    font-size: 13px;
+    color: var(--ink-3);
+    padding-top: 2px;
+  }
+  .tl-marker {
+    width: 9px;
+    height: 9px;
+    margin: 7px 0 0 7px;
+    background: var(--ink);
+    position: relative;
+    z-index: 1;
+  }
+  .timeline .education .tl-marker {
+    background: var(--bg);
+    border: 1px solid var(--ink-2);
+  }
+  .timeline .current .tl-marker {
+    background: var(--accent);
+  }
+  .tl-title {
+    font-weight: 500;
+  }
+  .tl-place {
+    color: var(--ink-3);
+    font-size: 15px;
+  }
+  .tl-note {
+    margin-top: 6px;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+
+  /* ---------- Contact ---------- */
+  .contact .idx {
+    font-size: 13px;
+    color: var(--accent-ink);
+  }
+  .contact-title {
+    margin-top: 16px;
+    font-size: clamp(44px, 6.6vw, 112px);
+    max-width: 18ch;
+    text-wrap: balance;
+  }
+  .contact-body {
+    margin-top: 24px;
+    color: var(--ink-2);
+    font-size: 18px;
+    max-width: 48ch;
+  }
+  .email {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-top: 32px;
+    font-family: var(--font-mono);
+    font-size: clamp(17px, 3.4vw, 40px);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 6px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .email .arrow {
+    color: var(--accent-ink);
+    transition: transform 0.25s ease;
+  }
+  .email:hover .arrow {
+    transform: translateX(6px);
+  }
+  .links {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    gap: 24px;
+    margin-top: 32px;
+    font-size: 14px;
+  }
+
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 24px;
+    padding-bottom: 40px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  /* ---------- Tablet ---------- */
+  @media (max-width: 1080px) {
+    .steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 32px;
+    }
+    .steps::before {
+      display: none;
+    }
+    .steps li {
+      padding: 20px 0 32px;
+      border-top: 1px solid var(--ink);
+    }
+    .step-dot {
+      display: none;
+    }
+    .steps li:last-child {
+      grid-column: 1 / -1;
+    }
+    .case summary {
+      grid-template-columns: 40px minmax(0, 1fr) 24px;
+      grid-template-areas:
+        'num main toggle'
+        '. tags .';
+      row-gap: 10px;
+    }
+    .case-num {
+      grid-area: num;
+    }
+    .case-main {
+      grid-area: main;
+    }
+    .case-tags {
+      grid-area: tags;
+    }
+    .case-toggle {
+      grid-area: toggle;
+    }
+    .case-body {
+      grid-template-columns: 1fr;
+      padding-left: 56px;
+    }
+    .outcome dl {
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+  }
+
+  /* ---------- Small tablet / large phone ---------- */
+  @media (max-width: 800px) {
+    nav a:not(.lang):not([href='#contact']) {
+      display: none;
+    }
+    .hud-coords {
+      display: none;
+    }
+    .hero-grid {
+      grid-template-columns: 1fr;
+      padding: 40px 0 32px;
+    }
+    .hero-title {
+      font-size: clamp(44px, 14vw, 96px);
+    }
+    .hero-scene {
+      justify-self: center;
+      aspect-ratio: 4 / 3;
+      max-width: 480px;
+    }
+    .disciplines {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .disciplines li:nth-child(3) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .disciplines li:nth-child(n + 3) {
+      border-top: 1px solid var(--line);
+      margin-top: 14px;
+    }
+    .about {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ---------- Phone ---------- */
+  @media (max-width: 560px) {
+    .hud-now {
+      margin-left: 0;
+    }
+    .steps {
+      grid-template-columns: 1fr;
+    }
+    .case summary {
+      grid-template-columns: 28px minmax(0, 1fr) 20px;
+      gap: 12px;
+    }
+    .case-body {
+      padding-left: 0;
+    }
+    .lenses {
+      grid-template-columns: 1fr;
+    }
+    .lens {
+      padding: 16px;
+    }
+    .timeline li {
+      grid-template-columns: 24px minmax(0, 1fr);
+      grid-template-areas:
+        'marker period'
+        'marker body';
+    }
+    .timeline li::before {
+      left: 11px;
+    }
+    .tl-marker {
+      grid-area: marker;
+      margin: 5px 0 0 7px;
+    }
+    .tl-period {
+      grid-area: period;
+      padding-top: 0;
+    }
+    .tl-body {
+      grid-area: body;
+      margin-top: 2px;
+    }
+  }
+</style>
