@@ -1,0 +1,166 @@
+@import '@fontsource-variable/handjet/wght.css';
+@import '@fontsource-variable/hanken-grotesk/index.css';
+
+@view-transition { navigation: auto; }
+:root {
+  --night: #04080a;
+  --paper: #f2ebdd;
+  --thread: #ff6a2b;
+  --thread-lit: #ff8a4d;
+  --ochre: #e8b45c;
+  --display: 'Handjet Variable', 'Arial Narrow', sans-serif;
+  --body: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --edge: clamp(1.25rem, 4.2vw, 4rem);
+  --fg: var(--paper);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--night); -webkit-text-size-adjust: 100%; scrollbar-width: thin; scrollbar-color: var(--thread) transparent; }
+html.lenis { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+body { margin: 0; font: 400 1.0625rem/1.6 var(--body); color: var(--paper); overflow-x: hidden; }
+h1, h2, h3, h4, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--fg); outline-offset: 4px; border-radius: 4px; }
+::selection { background: var(--thread); color: #140500; }
+
+/* Bar ------------------------------------------------------------------ */
+.bar { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.1rem var(--edge); color: var(--fg); transition: color 0.5s; pointer-events: none; }
+.bar > * { pointer-events: auto; }
+.brand { font: 600 1.5rem/1 var(--display); text-decoration: none; opacity: 0; transition: opacity 0.4s; }
+:root:not([data-chapter='hero']) .brand, .brand:focus-visible { opacity: 1; }
+.tools { display: flex; align-items: center; gap: 0.35rem; margin-left: auto; font-weight: 600; font-size: 0.95rem; }
+.tools > * { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; padding: 0 0.85rem; border-radius: 99px; text-decoration: none; transition: background-color 0.2s; }
+.tools > *:hover { background: color-mix(in srgb, var(--fg) 13%, transparent); }
+.tools svg { width: 1.35rem; height: 1.35rem; fill: currentColor; }
+.tools .wave, .tools .mute { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+#sound[aria-pressed='false'] .wave, #sound[aria-pressed='true'] .mute { display: none; }
+.skip { position: fixed; z-index: 9; top: 0.75rem; left: 50%; translate: -50% -200%; background: var(--paper); color: var(--night); padding: 0.7rem 1.2rem; border-radius: 99px; }
+.skip:focus { translate: -50% 0; }
+
+/* Stage ------------------------------------------------------------------ */
+#world { position: fixed; inset: 0; width: 100vw; height: 100lvh; display: block; }
+.shade, .mist { position: fixed; inset: 0; opacity: 0; pointer-events: none; will-change: opacity; }
+/* The dark gathers behind the words: from the corner outdoors, from the left wall indoors. */
+.mist { background: radial-gradient(74% 105% at 0% 100%, rgb(3 8 11 / 0.94) 0%, rgb(3 8 11 / 0.8) 40%, transparent 78%); }
+.shade { background: linear-gradient(180deg, rgb(3 9 12 / 0.78) 0%, transparent 15%), linear-gradient(90deg, rgb(3 9 12 / 0.93) 0%, rgb(3 9 12 / 0.8) 20%, rgb(3 9 12 / 0.34) 36%, transparent 50%); }
+
+/* Without JavaScript or a 3D context the story reads as an ordinary page. */
+.chapter { padding: 4rem var(--edge); }
+.panel { max-width: 27.5rem; }
+.js:not(.plain) .chapter { padding: 0; height: 130lvh; }
+.js:not(.plain) #hero, .js:not(.plain) #end { height: 100lvh; }
+.js:not(.plain) .is-case { height: 145lvh; }
+.js:not(.plain) #mind { height: 220lvh; }
+.js:not(.plain) :is(#crush, #purr) { height: 170lvh; }
+.js:not(.plain) .is-case .panel { width: min(25.5rem, 32vw); }
+.js:not(.plain) #story { position: relative; z-index: 2; pointer-events: none; }
+.js:not(.plain) .panel { position: fixed; left: var(--edge); top: 50%; translate: 0 -50%; width: min(27.5rem, 34vw); color: var(--paper); }
+/* Waiting chapters stay in the reading order for screen readers and the Tab key; they are only unseen. */
+.js:not(.plain) .panel:not(.on) > * { opacity: 0 !important; }
+.js:not(.plain) .panel.on > * { will-change: transform, opacity; }
+.js:not(.plain) .panel.on :is(a, button) { pointer-events: auto; }
+.plain :is(#world, #shade, #mist) { display: none; }
+
+h1 { font: 700 clamp(4.4rem, 13.2vw, 13rem)/0.78 var(--display); letter-spacing: -0.01em; margin-left: -0.03em; }
+h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: balance; }
+.text { margin-top: 1.15rem; text-wrap: pretty; }
+.js:not(.plain) .is-open .panel { top: auto; bottom: clamp(2rem, 6vh, 4rem); translate: none; width: min(46rem, 92vw); max-width: none; }
+.line { margin-top: clamp(2.2rem, 4.6vw, 4.4rem); font-size: clamp(1.2rem, 1.75vw, 1.6rem); line-height: 1.35; font-weight: 500; max-width: 25em; text-wrap: balance; }
+/* Nothing to listen to without the scene. */
+:root:not(.js) :is(.begin, #sound), .plain :is(.begin, #sound) { display: none !important; }
+.begin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; margin-top: 1.8rem; font-weight: 600; }
+.begin button { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 3rem; padding: 0 1.35rem 0 1.1rem; border-radius: 99px; background: var(--thread); color: #140500; font-weight: 700; transition: background-color 0.2s; }
+.begin button:hover { background: #ffa477; }
+.begin svg { width: 1.35rem; height: 1.35rem; fill: currentColor; }
+.begin .wave { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.begin .mute { display: none; }
+
+/* The complaint a district arrived with: the same paper tag that hangs on its cable. */
+.tag { margin-bottom: 1rem; }
+.tag span { position: relative; display: inline-block; padding: 0.32rem 0.85rem 0.36rem 1.9rem; font-weight: 600; font-size: 0.98rem; line-height: 1.3; color: #3c241b; background: #f3e2bf; clip-path: polygon(0.75rem 0, 100% 0, 100% 100%, 0.75rem 100%, 0 68%, 0 32%); }
+.tag span::before { content: ''; position: absolute; left: 0.8rem; top: 50%; width: 0.42rem; height: 0.42rem; margin-top: -0.21rem; border-radius: 50%; background: #3c241b; }
+.hint { display: inline-block; margin-top: 1.3rem; font-weight: 600; border-bottom: 2px dashed var(--thread-lit); padding-bottom: 0.15rem; }
+
+.links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
+.links a { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.35rem; border-radius: 99px; font-weight: 650; text-decoration: none; border: 2px solid currentColor; transition: background-color 0.2s, color 0.2s, border-color 0.2s; }
+.links a:hover { background: var(--paper); border-color: var(--paper); color: var(--night); }
+.links .mail { background: var(--thread); border-color: var(--thread); color: #140500; }
+.links .mail:hover { background: #ffa477; border-color: #ffa477; color: #140500; }
+.is-open .text { font-size: 1.2rem; font-weight: 500; max-width: 30em; }
+
+/* When and where, as knots on a line ------------------------------------------ */
+.marks { position: fixed; z-index: 4; right: calc(var(--edge) - 0.9rem); top: 50%; translate: 0 -50%; color: var(--fg); transition: color 0.5s, opacity 0.4s; display: none; }
+.js:not(.plain) .marks { display: block; }
+.marks ol { position: relative; }
+.marks ol::before { content: ''; position: absolute; right: 1.31rem; top: 1.4rem; bottom: 1.4rem; width: 2px; background: color-mix(in srgb, var(--fg) 30%, transparent); }
+.marks ol::after { content: ''; position: absolute; right: 1.31rem; top: 1.4rem; bottom: 1.4rem; width: 2px; background: var(--thread-lit); transform-origin: top; transform: scaleY(var(--done, 0)); }
+.marks a { position: relative; display: flex; justify-content: flex-end; align-items: center; height: 2.75rem; padding-right: 2.75rem; text-decoration: none; }
+.marks a::after { content: ''; position: absolute; z-index: 1; right: 0.95rem; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--night); border: 2px solid var(--thread-lit); transition: scale 0.25s, background-color 0.25s; }
+.marks a[aria-current]::after { background: var(--thread-lit); scale: 1.35; }
+.marks span { opacity: 0; translate: 0.5rem 0; transition: opacity 0.2s, translate 0.2s; font-size: 0.92rem; white-space: nowrap; background: rgb(3 9 12 / 0.86); color: var(--paper); padding: 0.2rem 0.75rem; border-radius: 99px; pointer-events: none; }
+.marks a:hover span, .marks a:focus-visible span { opacity: 1; translate: 0 0; }
+/* A new hour announces itself, then gets out of the picture. */
+.marks a[aria-current] span { animation: tell 3.2s ease-out; }
+@keyframes tell { 0% { opacity: 0; translate: 0.5rem 0; } 10%, 75% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+
+/* What Alice says, for those who watch in silence. */
+.purring { position: fixed; z-index: 3; left: 50%; top: 58%; translate: -50% -50%; opacity: 0; pointer-events: none; font: 500 clamp(1.6rem, 3vw, 2.6rem)/1 var(--display); letter-spacing: 0.08em; color: #d9c6ad; animation: purr 2.9s ease-in-out infinite; }
+@keyframes purr { 0%, 100% { scale: 1; filter: brightness(0.55); } 45% { scale: 1.06; filter: brightness(1.15); } }
+.plain .purring { display: none; }
+
+/* Toast -------------------------------------------------------------------- */
+.toast { position: fixed; z-index: 6; left: 50%; bottom: 2rem; translate: -50% 1rem; opacity: 0; transition: opacity 0.25s, translate 0.25s; background: var(--paper); color: var(--night); font: 600 1.6rem/1 var(--display); padding: 0.7rem 1.2rem; border-radius: 99px; pointer-events: none; }
+.toast.on { opacity: 1; translate: -50% 0; }
+
+/* Loader: a black screen and a thought being typed. ----------------------------- */
+.loader { display: none; }
+.js .loader { position: fixed; z-index: 20; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 var(--edge); background: #020405; transition: opacity 1.1s, visibility 1.1s; }
+.type { font: 480 clamp(1.7rem, 3.4vw, 3rem)/1.35 var(--display); color: #8fe3d2; min-height: 2.7em; }
+.type span { position: relative; display: block; width: max-content; overflow: hidden; padding-right: 0.6em; }
+/* A black cover with a glowing edge slides off one letter at a time. */
+.type:not(.done) span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #020405 26%, #8fe3d2 26% 82%, #020405 82%) 0 0 / 0.4em 100% no-repeat #020405; }
+.type.go span::after { animation: uncover var(--ms) steps(var(--n)) var(--at) forwards; }
+@keyframes uncover { to { transform: translateX(101%); } }
+.ready .type { opacity: 0; transition: opacity 0.25s; }
+.wire { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: linear-gradient(90deg, transparent, var(--thread) 60%, #ffd9b0); transform-origin: left; transform: scaleX(var(--p, 0.02)); transition: transform 0.5s ease-out; }
+.ready .loader, .plain .loader { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* Small screens: the scene keeps the top, words take the bottom. ------------------ */
+@media (max-width: 760px), (max-aspect-ratio: 4/3) {
+  .mist { background: linear-gradient(0deg, rgb(3 8 11 / 0.95) 0%, rgb(3 8 11 / 0.84) 30%, rgb(3 8 11 / 0.45) 46%, transparent 62%); }
+  .shade { background: linear-gradient(180deg, rgb(3 9 12 / 0.7) 0%, transparent 13%), linear-gradient(0deg, rgb(3 9 12 / 0.97) 0%, rgb(3 9 12 / 0.94) 38%, rgb(3 9 12 / 0.72) 50%, transparent 66%); }
+  .js:not(.plain) .panel { top: auto; bottom: calc(1.6rem + env(safe-area-inset-bottom)); translate: none; width: auto; right: var(--edge); max-width: 34rem; }
+  .js:not(.plain) :is(.is-open, .is-case) .panel { width: auto; }
+  .text { margin-top: 0.8rem; font-size: 1rem; line-height: 1.5; }
+  .text + .text { margin-top: 0.6rem; }
+  h2 { font-size: clamp(2.1rem, 9.4vw, 3.2rem); }
+  h1 { font-size: clamp(4.2rem, 23vw, 9rem); }
+  .hint { margin-top: 0.8rem; }
+  .bar { padding-block: 0.6rem; }
+  .tools > * { padding: 0 0.7rem; }
+  .marks { right: 0; top: 36%; }
+  .marks span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .marks a { height: 2.1rem; padding-right: 2.2rem; }
+  .marks ol::before, .marks ol::after { right: 0.84rem; top: 1rem; bottom: 1rem; }
+  .marks a::after { right: 0.53rem; width: 0.65rem; height: 0.65rem; }
+  .toast { bottom: auto; top: 4.5rem; }
+}
+@media (max-height: 640px) and (min-width: 761px) and (min-aspect-ratio: 1/1) {
+  h2 { font-size: 2.1rem; }
+  .js:not(.plain) .panel { top: 54%; }
+  .tag { margin-bottom: 0.5rem; }
+  .text { margin-top: 0.6rem; font-size: 0.98rem; line-height: 1.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #world { transition: opacity 0.25s; }
+  .purring { animation: none; }
+  .hint { display: none; }
+  .loader, .toast, .marks span { transition: none; }
+  .marks a[aria-current] span { animation: none; }
+}
+@media (hover: none) { .marks a:hover span { opacity: 0; } }
