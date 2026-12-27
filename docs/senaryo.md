@@ -1,29 +1,30 @@
-# Göğsümdeki ağırlık
+# Senaryo
 
 Sitenin hikâyesi. Metinlerin güncel hali `src/content/tr.ts` ve `en.ts` içindedir; burada kurgunun nedenleri durur.
 
-**Tek cümle:** Sorunlar gece kafanın içinde dev gibidir; sabah masaya konunca her birinin bir boyu olur ve sırayla çözülür.
+**Tek cümle:** Gece dev gibi duran işler sabah masaya sığıyor ve tek tek düzeliyor.
 
 ## Kurallar
 
-1. **Aynı dört nesne.** Kâbusta tepeden bakan devler, masada avuç içi kadar duran nesnelerle aynıdır. Çözülme, önce boylarının değişmesidir.
-2. **Her sorun kendi hareketiyle çözülür.** Kuyruk dağılır, zarflar halkaya takılır, kapılar iç içe geçer, katlar hizaya girer. Metin kapatılsa da ayırt edilirler.
-3. **Her geçiş bir göz kırpmadır.** Gözler kapanır, başka bir yerde açılır.
-4. **Alice sorunu çözmez, gürültüyü keser.** Taha boğulurken göğsündedir, çalışırken pencerede, her şey yolundayken boş sandalyede.
-5. **Ses de aynı saati izler.** Kâbusta katman katman birikir, mırıltıyla bir anda kesilir. Sessiz izleyen aynı şeyi gözle yaşar.
-6. **Oda anlatmaz, gösterir.** Bench, halter, dambıl ve kahve odanın eşyasıdır; metin onlardan söz etmez. Şehri yalnız Erciyes belli eder.
+1. **Aynı dört nesne.** Kâbusta tepeden bakan devler, masada avuç içi kadar duran nesnelerle aynıdır.
+2. **Işığı yanan pencere.** Hikâye şehirdeki tek ışıklı pencereden girer, sonunda aynı pencereden çıkar. O pencere son karede okuyandır.
+3. **İşi el yapar.** Lambayı koyan, kapıları birleştiren, katları hizalayan bir el görünür. Sonuç cümlesi ancak iş düzelince çıkar.
+4. **Her mekân değişimi bir göz kırpmadır.** Alice de yalnız kimse bakmazken yer değiştirir.
+5. **Alice sorunu çözmez, gürültüyü keser.** Akşam sandalyede uyur, gece göğse gelir, gündüz pencerede uyur, işler bitince kara bakar, son gece yatakta yatar.
+6. **Ses aynı saati izler.** Kâbusta birikir, 0,1 saniyede kesilir, bir nefes sonra mırıltı başlar.
+7. **Oda anlatmaz, gösterir.** Bench, halter ve kahve odanın eşyasıdır. Şehri yalnız Erciyes belli eder.
+8. **Metin konuşur gibi yazılır.** Özdeyiş, simetrik cümle, slogan yok. Görüntünün söylediğini yazı tekrar etmez.
 
 ## Sahneler
 
 | | Bölüm | Ne oluyor |
 |---|---|---|
-| 0 | Açılış | Erciyes, akşam şehri. Kamera pencereden odaya, yatağa giriyor. |
-| 1 | Yatak, 23.50 | Alice ayakucunda uyuyor. Lamba sönüyor, gözler kapanıyor. |
-| 2 | Kafamın içi, 03.12 | Şehir baş aşağı asılı. Dört dev sırayla geliyor. |
-| 3 | Üstüme devriliyor | Hepsi birden eğiliyor, sözler birbirine giriyor. |
-| 4 | Alice, 03.47 | Siyah, mırıltı, açılan gözler. Bir süre hiç söz yok. |
-| 5 | Masa, ertesi gün | Kahve. Aynı dört nesne masada, küçücük. |
-| 6-9 | Dört sorun | Birer birer öne alınıyor. Pencerede günler geçiyor, ekranda çalışma arkadaşları var. |
-| 10 | Sistem | Çizgi dördünü birbirine bağlayıp şehre çıkıyor. |
-| 11 | Uyku, bir gece | Yine fırtına. Işıklar titreyip toparlıyor, telefon çalmıyor. |
-| 12 | Pencere, 07.30 | Bir pencerenin ışığı hâlâ açık. |
+| 0 | Açılış | Pencereler sönüyor, biri kalıyor. Kamera ondan içeri giriyor. |
+| 1 | Yatak, 23.50 | Lamba sönüyor, gözler kapanıyor. |
+| 2-3 | Rüya, 03.12 | Şehir baş aşağı. Dört dev geliyor, sonra hepsi üstüne eğiliyor. |
+| 4 | Alice, 03.47 | Karanlık, sessizlik, mırıltı, açılan gözler. Ziyaretçi onu sevebiliyor. |
+| 5 | Sabah | Kapılar dev gibi görünüyor, kamera çekilince masada oldukları anlaşılıyor. |
+| 6-9 | Dört iş | Sırayla. Ziyaretçi dokunursa ya da kaydırdıkça düzeliyor. |
+| 10 | Akşam | Masa lambası, düzelmiş dört iş, kara bakan Alice. |
+| 11 | Gece | Telefon çalmıyor. |
+| 12 | 07.30 | Şafak. Aynı pencere. |

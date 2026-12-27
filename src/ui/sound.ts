@@ -1,8 +1,10 @@
+import { purr } from './purr';
+
 /**
  * Everything you hear is synthesised. Two buses: `noise` is what goes on inside his head and `calm` is the room.
  * The nightmare piles up on the first one; the moment Alice starts to purr it is cut, not faded.
  */
-export interface Mix { wind: number; purr: number; chaos: number; typing: boolean }
+export interface Mix { wind: number; purr: number; chaos: number; typing: boolean; nag: 'phone' | 'mail' | null }
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -14,7 +16,7 @@ export class Sound {
   private purr!: GainNode;
   private drone!: GainNode;
   private crowd!: GainNode;
-  private next = { ring: 0, tick: 0, ping: 0, key: 0, heart: 0 };
+  private next = { ring: 0, tick: 0, ping: 0, key: 0, heart: 0, nag: 0 };
   private loud = false;
   on = false;
 
@@ -52,14 +54,12 @@ export class Sound {
     this.windTone = new BiquadFilterNode(c, { type: 'bandpass', frequency: 420, Q: 0.7 });
     this.wind = new GainNode(c, { gain: 0 });
     loop().connect(this.windTone).connect(this.wind).connect(this.calm);
-    // A purr is low noise opened and closed about 25 times a second, and it breathes.
     this.purr = new GainNode(c, { gain: 0 });
-    const flutter = new GainNode(c, { gain: 0.5 }), breath = new GainNode(c, { gain: 0.75 });
-    const beat = new OscillatorNode(c, { type: 'sawtooth', frequency: 25 }), lungs = new OscillatorNode(c, { frequency: 0.34 });
-    beat.connect(new GainNode(c, { gain: 0.5 })).connect(flutter.gain);
-    lungs.connect(new GainNode(c, { gain: 0.25 })).connect(breath.gain);
-    beat.start(); lungs.start();
-    loop().connect(new BiquadFilterNode(c, { type: 'lowpass', frequency: 210, Q: 0.8 })).connect(flutter).connect(breath).connect(this.purr).connect(this.calm);
+    const voice = purr(c.sampleRate), cat = c.createBuffer(1, voice.length, c.sampleRate);
+    cat.getChannelData(0).set(voice);
+    const alice = new AudioBufferSourceNode(c, { buffer: cat, loop: true });
+    alice.connect(this.purr).connect(this.calm);
+    alice.start();
     // Under the nightmare: two strings that do not agree, and a crowd that never quite says anything.
     this.drone = new GainNode(c, { gain: 0 });
     const dark = new BiquadFilterNode(c, { type: 'lowpass', frequency: 240 });
@@ -67,14 +67,14 @@ export class Sound {
     dark.connect(this.drone).connect(this.noise);
     this.crowd = new GainNode(c, { gain: 0 });
     for (const [f, rate] of [[520, 3.1], [860, 4.3], [1350, 5.2]] as const) {
-      const voice = new GainNode(c, { gain: 0.5 }), lips = new OscillatorNode(c, { frequency: rate });
-      lips.connect(new GainNode(c, { gain: 0.5 })).connect(voice.gain); lips.start();
-      loop().connect(new BiquadFilterNode(c, { type: 'bandpass', frequency: f, Q: 5 })).connect(voice).connect(this.crowd);
+      const tongue = new GainNode(c, { gain: 0.5 }), lips = new OscillatorNode(c, { frequency: rate });
+      lips.connect(new GainNode(c, { gain: 0.5 })).connect(tongue.gain); lips.start();
+      loop().connect(new BiquadFilterNode(c, { type: 'bandpass', frequency: f, Q: 5 })).connect(tongue).connect(this.crowd);
     }
     this.crowd.connect(this.noise);
   }
 
-  update({ wind, purr, chaos, typing }: Mix) {
+  update({ wind, purr: purring, chaos, typing, nag }: Mix) {
     if (!this.on || !this.ctx) return;
     const t = this.ctx.currentTime, loud = chaos > 0.02;
     if (loud) this.noise.gain.setTargetAtTime(0.35 + chaos * 0.65, t, 0.2);
@@ -85,13 +85,22 @@ export class Sound {
     }
     this.loud = loud;
     // Nothing else is allowed to sound in the first moment with her, not even the wind.
-    this.wind.gain.setTargetAtTime(loud || purr > 0.8 ? 0 : 0.035 + wind * 0.3, t, loud ? 0.4 : 1.2);
+    this.wind.gain.setTargetAtTime(loud || purring > 0.8 ? 0 : 0.035 + wind * 0.3, t, loud ? 0.4 : 1.2);
     this.windTone.frequency.setTargetAtTime(260 + wind * 420, t, 0.5);
-    this.purr.gain.setTargetAtTime(purr * 1.9, t, purr > 0.5 ? 0.5 : 0.25);
+    this.purr.gain.setTargetAtTime(purring * 0.5, t, purring > 0.5 ? 0.6 : 0.3);
     this.drone.gain.setTargetAtTime(chaos * 0.2, t, 0.3);
     this.crowd.gain.setTargetAtTime(Math.max(0, chaos - 0.25) * 1.5, t, 0.4);
+    if (nag) this.bother(nag, t); else this.next.nag = t + 0.5;
     if (loud) this.pile(chaos, t);
     else if (typing && t > this.next.key) { this.key(this.calm, 0.6); this.next.key = t + 0.07 + Math.random() * 0.12; }
+  }
+
+  /** Somewhere in the flat a phone, or a message coming in. Quiet, and it does not stop by itself. */
+  private bother(what: 'phone' | 'mail', t: number) {
+    if (t < this.next.nag) return;
+    this.next.nag = t + (what === 'phone' ? 3.4 : 2.6);
+    if (what === 'phone') for (const wait of [0, 0.46]) for (let i = 0; i < 8; i++) this.ping(this.calm, i % 2 ? 1180 : 1420, 0.011, 0.07, 'sine', wait + i * 0.042);
+    else { this.ping(this.calm, 988, 0.022, 0.3); this.ping(this.calm, 1318, 0.016, 0.34, 'sine', 0.1); }
   }
 
   /** The more there is on his mind, the closer together everything comes. */
@@ -119,6 +128,8 @@ export class Sound {
   private key(to: AudioNode, gain: number) { this.ping(to, 170 + Math.random() * 50, 0.11 * gain, 0.05, 'triangle'); this.ping(to, 1500 + Math.random() * 500, 0.017 * gain, 0.022, 'square'); }
   /** Two bursts of a desk phone. */
   private ring() { for (const wait of [0, 0.46]) for (let i = 0; i < 8; i++) this.ping(this.noise, i % 2 ? 1180 : 1420, 0.05, 0.07, 'sine', wait + i * 0.042); }
+  /** A thought coming apart into two. */
+  pop() { this.ping(this.noise, 540, 0.12, 0.09, 'triangle'); this.ping(this.noise, 760, 0.1, 0.12, 'triangle', 0.07); }
   /** Something falls into place. */
   settle() { this.ping(this.calm, 98, 0.26, 0.5); this.ping(this.calm, 392, 0.05, 1.1); this.ping(this.calm, 587, 0.035, 1.5, 'sine', 0.06); }
 }

@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { felt, rim, uRim, type Node } from './felt';
 import { stackShells, strandMask } from './fur';
 import { blend, capsule, ellipsoid, mesh, sphere, type V3 } from './sdf';
-import { clamp, damp, wobble } from './math';
+import { clamp, damp, lerp, wobble } from './math';
 
 /* Bind pose: standing, nose towards +z. */
 const J = {
@@ -95,61 +95,88 @@ function buildBody(cell: number) {
   g.setAttribute('skinWeight', new BufferAttribute(sw, 4));
   g.setAttribute('fur', new BufferAttribute(fur, 1));
   g.setAttribute('tint', new BufferAttribute(tint, 1));
+  const rib = new Float32Array(n);
+  for (let i = 0; i < n; i++) rib[i] = clamp((p.getZ(i) + 0.21) / 0.15) * clamp((0.17 - p.getZ(i)) / 0.1) * clamp((p.getY(i) - 0.17) / 0.08);
+  g.setAttribute('rib', new BufferAttribute(rib, 1));
   return g;
 }
 
-type Pose = Partial<Record<BoneName, [number, number, number]>> & { drop?: number };
-const POSES = {
-  stand: { t1: [-0.25, 0, 0], t3: [0.3, 0, 0] },
-  sit: {
-    hips: [-0.95, 0, 0], spine: [0.15, 0, 0], chest: [0.22, 0, 0], neck: [0.3, 0, 0], head: [0.25, 0, 0], drop: -0.13,
-    bl: [-0.55, 0, 0.12], blk: [1.75, 0, 0], blp: [-0.35, 0, 0], br: [-0.55, 0, -0.12], brk: [1.75, 0, 0], brp: [-0.35, 0, 0],
-    fl: [0.6, 0, 0], fr: [0.6, 0, 0], t0: [-0.95, 0.5, 0], t1: [0.2, 0.55, 0], t2: [0.3, 0.6, 0], t3: [0.1, 0.6, 0], t4: [0, 0.6, 0],
-  },
-  curl: {
-    hips: [0, -0.6, 0.1], spine: [0, 0.62, 0], chest: [0.04, 0.62, 0], neck: [1.42, 0.46, 0], head: [0.02, 0.34, 0.3], drop: -0.172,
-    bl: [-1.5, 0, 0.3], blk: [2.8, 0, 0], blp: [-1, 0, 0], br: [-1.5, 0, -0.3], brk: [2.8, 0, 0], brp: [-1, 0, 0],
-    fl: [-1.5, 0, 0.1], flk: [2.95, 0, 0], fr: [-1.5, 0, -0.1], frk: [2.95, 0, 0],
-    t0: [-1.15, 0.7, 0], t1: [-0.5, 0.75, 0], t2: [0, 0.8, 0], t3: [0, 0.7, 0], t4: [0, 0.6, 0], t5: [0, 0.5, 0],
-  },
-  loaf: {
-    hips: [-0.05, 0, 0], neck: [-0.1, 0, 0], head: [0.05, 0, 0], drop: -0.168,
-    bl: [-1.5, 0, 0.3], blk: [2.8, 0, 0], blp: [-1, 0, 0], br: [-1.5, 0, -0.3], brk: [2.8, 0, 0], brp: [-1, 0, 0],
-    fl: [-1.42, 0, 0.12], flk: [2.7, 0, 0], fr: [-1.42, 0, -0.12], frk: [2.7, 0, 0],
-    t0: [-1.3, 0.6, 0], t1: [-0.35, 0.7, 0], t2: [0, 0.7, 0], t3: [0, 0.6, 0], t4: [0, 0.5, 0],
-  },
-} satisfies Record<string, Pose>;
-export type AlicePose = keyof typeof POSES;
+type Pose = Partial<Record<BoneName, [number, number, number]>>;
+/** Lying upright with her paws tucked in, watching. */
+const LOAF: Pose = {
+  hips: [-0.05, 0, 0], neck: [-0.1, 0, 0], head: [0.05, 0, 0],
+  bl: [-1.5, 0, 0.3], blk: [2.8, 0, 0], blp: [-1, 0, 0], br: [-1.5, 0, -0.3], brk: [2.8, 0, 0], brp: [-1, 0, 0],
+  fl: [-1.42, 0, 0.12], flk: [2.7, 0, 0], fr: [-1.42, 0, -0.12], frk: [2.7, 0, 0],
+  t0: [-1.3, 0.6, 0], t1: [-0.35, 0.7, 0], t2: [0, 0.7, 0], t3: [0, 0.6, 0], t4: [0, 0.5, 0],
+};
+const LOAF_DROP = -0.168;
+
+/* Asleep she is a shape of her own: a tight curl, chin on her paws, tail round the front. Nose towards +z. */
+const NAP_HEAD: V3 = [0.052, 0.078, 0.098];
+function buildNap(cell: number) {
+  const ring = (deg: number, r: number, y: number): V3 => [Math.cos((deg * Math.PI) / 180) * r * 1.12, y, -Math.sin((deg * Math.PI) / 180) * r];
+  const arc = (from: number, to: number, r: number, y: number, thick: [number, number], n: number) => Array.from({ length: n }, (_, i) => {
+    const a = i / n, b = (i + 1) / n, w = (t: number) => thick[0] + (thick[1] - thick[0]) * t;
+    return capsule(ring(from + (to - from) * a, r, y), ring(from + (to - from) * b, r, y), w(a), w(b));
+  });
+  const [hx, hy, hz] = NAP_HEAD;
+  // Spine from the rump, round the back, to the shoulders behind her head: a comma, not a cushion.
+  const torso = blend(0.045, ...arc(205, 12, 0.088, 0.058, [0.066, 0.05], 8), ellipsoid([-0.005, 0.036, 0.005], [0.085, 0.034, 0.07]), ellipsoid(ring(196, 0.09, 0.056), [0.066, 0.06, 0.064]));
+  const head = blend(0.016,
+    ellipsoid([hx, hy, hz], [0.062, 0.055, 0.056]), ellipsoid([hx, hy - 0.021, hz + 0.052], [0.025, 0.0175, 0.021]),
+    ellipsoid([hx - 0.03, hy - 0.014, hz + 0.027], [0.029, 0.027, 0.029]), ellipsoid([hx + 0.03, hy - 0.014, hz + 0.027], [0.029, 0.027, 0.029]),
+  );
+  const ears = blend(0.01, ...([-1, 1] as const).flatMap((s) => [
+    capsule([hx + s * 0.036, hy + 0.04, hz - 0.004], [hx + s * 0.059, hy + 0.114, hz - 0.012], 0.026, 0.0045), capsule([hx + s * 0.05, hy + 0.032, hz - 0.012], [hx + s * 0.061, hy + 0.108, hz - 0.014], 0.019, 0.0045), capsule([hx + s * 0.022, hy + 0.045, hz], [hx + s * 0.057, hy + 0.11, hz - 0.012], 0.016, 0.0045),
+  ]));
+  const paws = [ellipsoid([hx - 0.034, 0.017, hz + 0.058], [0.02, 0.016, 0.034]), ellipsoid([hx + 0.022, 0.017, hz + 0.062], [0.02, 0.016, 0.034])];
+  const tail = blend(0.016, ...arc(200, 292, 0.15, 0.022, [0.023, 0.0155], 6));
+  const g = mesh(blend(0.012, torso, blend(0.012, head, ears), ...paws, tail), [-0.22, -0.02, -0.2], [0.22, 0.23, 0.22], cell);
+  const p = g.attributes.position!, n = p.count, fur = new Float32Array(n), tint = new Float32Array(n), rib = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), fx = x - hx, fy = y - hy, fz = z - hz;
+    const face = fz > 0.02 && Math.hypot(fx, fy) < 0.062;
+    fur[i] = face ? clamp((Math.hypot(fx * 1.3, fy + 0.02, (fz - 0.07) * 0.8) - 0.012) * 9, 0.04, 0.7) : fy > 0.045 && Math.abs(fx) < 0.09 && Math.abs(fz) < 0.05 ? 0.3 : y < 0.02 ? 0.5 : 1;
+    tint[i] = clamp(1 - Math.hypot(fx * 1.1, (fy - 0.05) * 1.2, (fz - 0.02) * 0.8) / 0.034) * 0.8;
+    // Flank and back rise and fall; the head on its paws does not.
+    rib[i] = clamp((0.05 - z) / 0.08) * clamp((y - 0.04) / 0.05);
+  }
+  g.setAttribute('fur', new BufferAttribute(fur, 1));
+  g.setAttribute('tint', new BufferAttribute(tint, 1));
+  g.setAttribute('rib', new BufferAttribute(rib, 1));
+  return g;
+}
 
 export interface AliceState {
   position: Vector3;
   heading: number;
-  pose: AlicePose;
-  /** Walk cycle speed, 0 when still. */
-  gait: number;
-  /** 0 awake … 1 asleep. */
-  sleep: number;
-  /** World point her head follows, if any. */
-  look: Vector3 | null;
+  asleep: boolean;
+  /** World point her head follows. */
+  look: Vector3;
   /** 0 … 1 while she is being petted. */
   petted: number;
+  /** Which side of her head the hand is on, -1 … 1. */
+  side: number;
 }
 
 export class Alice {
   readonly group = new Group();
-  readonly state: AliceState = { position: new Vector3(), heading: 0, pose: 'curl', gait: 0, sleep: 1, look: null, petted: 0 };
+  readonly state: AliceState = { position: new Vector3(), heading: 0, asleep: true, look: new Vector3(), petted: 0, side: 0 };
   /** Invisible volume used for hover and tap. */
   readonly hit: Mesh;
   private bones = {} as Record<BoneName, Bone>;
-  private weights = Object.fromEntries(Object.keys(POSES).map((k) => [k, 0])) as Record<AlicePose, number>;
+  private awake = new Group();
+  private nap = new Group();
   private lids: Object3D[] = [];
+  private eyes: { open: Object3D[]; seam: Object3D }[] = [];
   private bell!: Object3D;
   private lid = 1;
-  private phase = 0;
   private yaw = 0;
   private pitch = 0;
   private blinkAt = 2;
   private uBreath = uniform(0);
+  /** White fur in full daylight is the first thing to burn out. */
+  readonly uBright = uniform(1);
   private tmp = new Vector3();
 
   constructor(o: { layers: number; cell: number }) {
@@ -167,14 +194,17 @@ export class Alice {
       this.bones[name] = b;
       return b;
     });
-    this.group.add(this.bones.hips);
+    this.group.add(this.awake, this.nap);
+    this.awake.add(this.bones.hips);
     this.group.updateMatrixWorld(true);
     const skeleton = new Skeleton(list);
 
     const tint: Node = attribute('tint', 'float');
     const white = new Color('#fbf9f6'), cream = new Color('#c9b8a6'), shade = new Color('#b5b0b0');
-    const coat: Node = mix(vec3(white.r, white.g, white.b), vec3(cream.r, cream.g, cream.b), tint.mul(0.55));
-    const puff: Node = normalLocal.mul(this.uBreath.mul(0.004));
+    const bright: Node = this.uBright;
+    const coat: Node = mix(vec3(white.r, white.g, white.b), vec3(cream.r, cream.g, cream.b), tint.mul(0.55)).mul(bright);
+    // Only the ribs move when she breathes. Head, legs and tail keep their shape.
+    const puff: Node = normalLocal.mul(this.uBreath.mul(0.0032)).mul(attribute('rib', 'float'));
 
     const skin = new MeshStandardNodeMaterial({ roughness: 1 });
     skin.colorNode = coat.mul(vec3(shade.r, shade.g, shade.b).mul(1.5));
@@ -198,10 +228,11 @@ export class Alice {
       m.frustumCulled = false;
       m.receiveShadow = true;
       m.bind(skeleton);
-      this.group.add(m);
+      this.awake.add(m);
     }
     base.castShadow = true;
     this.addFace();
+    this.addNap(buildNap(o.cell * 0.8), skin, fur, o.layers);
 
     this.hit = new Mesh(new SphereGeometry(0.27, 10, 8), new MeshBasicNodeMaterial());
     this.hit.visible = false;
@@ -210,13 +241,41 @@ export class Alice {
     this.group.add(this.hit);
   }
 
+  /** The sleeping shape, in the same coat. */
+  private addNap(shape: BufferGeometry, skin: MeshStandardNodeMaterial, fur: MeshStandardNodeMaterial, layers: number) {
+    const base = new Mesh(shape, skin), coat = new Mesh(stackShells(shape, layers), fur);
+    base.castShadow = base.receiveShadow = coat.receiveShadow = true;
+    this.nap.add(base, coat);
+    const [hx, hy, hz] = NAP_HEAD, ball = new SphereGeometry(1, 18, 12);
+    const put = (o: Object3D, x: number, y: number, z: number) => { o.position.set(hx + x, hy + y, hz + z); this.nap.add(o); return o; };
+    const ink = new MeshStandardNodeMaterial({ color: '#1a1512', roughness: 0.7 }), pink = felt('#f0b3a8', { scale: 9, contrast: 0.3, fuzz: 0.4 });
+    const inner = mesh(capsule([0, 0, 0], [0.003, 0.05, 0], 0.0165, 0.002), [-0.025, -0.025, -0.025], [0.025, 0.06, 0.025], 0.005);
+    for (const s of [1, -1]) {
+      const seam = put(new Mesh(new TorusGeometry(0.0135, 0.0015, 6, 18, Math.PI * 0.8), ink), s * 0.03, 0.01, 0.0592);
+      seam.rotation.set(-0.1, s * 0.36, Math.PI * 1.1);
+      const ear = put(new Mesh(inner, pink), s * 0.041, 0.05, 0.0135);
+      ear.scale.set(s * 1.05, 1.02, 0.4); ear.rotation.set(-0.1, s * 0.16, s * -0.3);
+    }
+    const nose = put(new Mesh(ball, felt('#ee9c97', { scale: 12, contrast: 0.2 })), 0, -0.013, 0.0755); nose.scale.set(0.0095, 0.007, 0.0065);
+    const strands: BufferGeometry[] = [];
+    for (const s of [1, -1]) for (let i = 0; i < 4; i++) {
+      const w = new CylinderGeometry(0.0004, 0.0008, 0.085, 4).translate(0, 0.0425, 0);
+      w.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(0.25, 0, s * -(1.35 + i * 0.16))));
+      strands.push(w.translate(hx + s * 0.022, hy - 0.02 - i * 0.002, hz + 0.056));
+    }
+    this.nap.add(new Mesh(mergeGeometries(strands)!, new MeshStandardNodeMaterial({ color: '#ffffff', roughness: 0.6 })));
+    // Nestled into whatever she lies on.
+    this.nap.position.y = -0.012;
+    this.nap.scale.setScalar(1.05);
+  }
+
   private addFace() {
     const head = this.bones.head;
     const [hx, hy, hz] = J.head;
     const at = (o: Object3D, p: V3) => { o.position.set(p[0] - hx, p[1] - hy, p[2] - hz); head.add(o); return o; };
     const gloss = (c: string, r: number, glow: number) => new MeshStandardNodeMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: glow });
     const iris = gloss('#3d8fe6', 0.15, 0.6), ring = gloss('#1f5796', 0.2, 0.3), pupil = gloss('#080c14', 0.1, 0), glint = new MeshBasicNodeMaterial({ color: '#ffffff' });
-    const lidMat = felt('#f3eeea', { scale: 9, fuzz: 0.2 }), pink = felt('#f0b3a8', { scale: 9, contrast: 0.3, fuzz: 0.4 });
+    const lidMat = felt('#cfc9c4', { scale: 9, fuzz: 0.1, contrast: 0.9 }), pink = felt('#f0b3a8', { scale: 9, contrast: 0.3, fuzz: 0.4 });
     const ball = new SphereGeometry(1, 22, 16);
     for (const s of [1, -1]) {
       const eye = new Group();
@@ -225,8 +284,11 @@ export class Alice {
       const disc = new Mesh(ball, iris); disc.scale.set(0.0205, 0.0175, 0.012); disc.position.z = 0.0092;
       const slit = new Mesh(ball, pupil); slit.scale.set(0.0058, 0.0145, 0.004); slit.position.z = 0.0185;
       const spark = new Mesh(ball, glint); spark.scale.setScalar(0.0036); spark.position.set(0.0065, 0.0075, 0.0205);
-      const lid = new Mesh(new SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), lidMat); lid.scale.set(0.0265, 0.0225, 0.0225);
-      eye.add(globe, disc, slit, spark, lid);
+      const lid = new Mesh(new SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), lidMat); lid.scale.set(0.0265, 0.0238, 0.0268);
+      // Shut, an eye is one soft downward curve in the fur.
+      const seam = new Mesh(new TorusGeometry(0.0165, 0.0017, 6, 20, Math.PI * 0.82), pupil); seam.position.set(0, 0.0085, 0.0215); seam.rotation.set(0.12, 0, Math.PI * 1.09);
+      eye.add(globe, disc, slit, spark, lid, seam);
+      this.eyes.push({ open: [globe, disc, slit, spark], seam });
       eye.rotation.set(-0.06, s * 0.42, s * 0.12);
       eye.scale.setScalar(0.84);
       this.lids.push(lid);
@@ -261,73 +323,57 @@ export class Alice {
     this.bones.neck.add(collar, bow);
   }
 
-  /** Jumps straight to the current state, without blending. Used when seeking. */
-  settle() {
-    for (const k in this.weights) this.weights[k as AlicePose] = k === this.state.pose ? 1 : 0;
-  }
+  /** The side of her face, where a hand would land. */
+  cheek(out: Vector3) { return this.bones.head.localToWorld(out.set(0.074, 0.03, 0.028)); }
 
   update(dt: number, t: number) {
     const s = this.state;
     this.group.position.copy(s.position);
     this.group.rotation.y = s.heading;
-    let sum = 0;
-    for (const k in this.weights) {
-      const key = k as AlicePose;
-      this.weights[key] = damp(this.weights[key], key === s.pose ? 1 : 0, 5, dt);
-      sum += this.weights[key];
-    }
-    let drop = 0;
-    for (const name of NAMES) {
-      let x = 0, y = 0, z = 0;
-      for (const k in this.weights) {
-        const w = this.weights[k as AlicePose] / sum;
-        const r = (POSES[k as AlicePose] as Pose)[name];
-        if (r) { x += r[0] * w; y += r[1] * w; z += r[2] * w; }
-      }
-      this.bones[name].rotation.set(x, y, z);
-    }
-    for (const k in this.weights) drop += ((POSES[k as AlicePose] as Pose).drop ?? 0) * (this.weights[k as AlicePose] / sum);
-    const breath = Math.sin(t * (s.sleep > 0.5 ? 1.5 : 2.3));
-    this.uBreath.value = breath;
-    this.bones.hips.position.y = J.hips[1] + drop + breath * 0.0012;
+    this.nap.visible = s.asleep;
+    this.awake.visible = !s.asleep;
+    const breath = Math.sin(t * (s.asleep ? 1.4 : 1.9));
+    this.uBreath.value = breath * (s.asleep ? 1.3 : 1);
+    if (s.asleep) return;
+    for (const name of NAMES) { const [x, y, z] = LOAF[name] ?? [0, 0, 0]; this.bones[name].rotation.set(x, y, z); }
+    this.bones.hips.position.y = J.hips[1] + LOAF_DROP + breath * 0.0007;
 
-    if (s.gait > 0.01) {
-      this.phase += dt * s.gait * 9;
-      const g = Math.min(s.gait, 1);
-      const legs: [BoneName, BoneName, number][] = [['fl', 'flk', 0], ['br', 'brk', 0.35], ['fr', 'frk', Math.PI], ['bl', 'blk', Math.PI + 0.35]];
-      for (const [up, low, o] of legs) {
-        const a = Math.sin(this.phase + o);
-        this.bones[up].rotation.x += a * 0.5 * g;
-        this.bones[low].rotation.x += Math.max(0, Math.cos(this.phase + o)) * 0.75 * g;
-      }
-      this.bones.hips.position.y += Math.abs(Math.sin(this.phase)) * 0.008 * g;
-      this.bones.spine.rotation.y += Math.sin(this.phase) * 0.07 * g;
-    }
-
-    const alive = 1 - s.sleep * 0.75;
     const tails: BoneName[] = ['t1', 't2', 't3', 't4', 't5'];
-    tails.forEach((b, i) => { this.bones[b].rotation.y += wobble(t * 1.3 - i * 0.55, 2) * 0.16 * alive * (1 + s.petted); });
+    tails.forEach((b, i) => { this.bones[b].rotation.y += wobble(t * 1.3 - i * 0.55, 2) * 0.16 * (1 + s.petted); });
 
-    let yaw = 0, pitch = 0;
-    if (s.look && s.sleep < 0.5) {
+    {
       this.bones.neck.parent!.updateWorldMatrix(true, false);
       const v = this.bones.neck.parent!.worldToLocal(this.tmp.copy(s.look)).sub(this.bones.neck.position);
-      yaw = clamp(Math.atan2(v.x, v.z), -1.1, 1.1);
-      pitch = clamp(-Math.atan2(v.y, Math.hypot(v.x, v.z)), -0.7, 0.6);
+      const yaw = clamp(Math.atan2(v.x, v.z), -1.1, 1.1);
+      const pitch = clamp(-Math.atan2(v.y, Math.hypot(v.x, v.z)), -0.7, 0.6);
+      this.yaw = damp(this.yaw, yaw, 4, dt);
+      this.pitch = damp(this.pitch, lerp(pitch, -0.12, s.petted), 4, dt);
     }
-    this.yaw = damp(this.yaw, yaw, 4, dt);
-    this.pitch = damp(this.pitch, pitch + s.petted * -0.25, 4, dt);
     this.bones.neck.rotation.y += this.yaw * 0.45;
     this.bones.head.rotation.y += this.yaw * 0.5;
     this.bones.neck.rotation.x += this.pitch * 0.4;
     this.bones.head.rotation.x += this.pitch * 0.55;
-    this.bones.head.rotation.z += Math.sin(t * 2.2) * 0.14 * s.petted;
+    // Being stroked she leans her cheek into the hand, lifts her chin, and treads with her front paws.
+    if (s.petted > 0.01) {
+      const c = (t * 0.55) % 1, push = Math.sin(Math.min(c / 0.6, 1) * Math.PI);
+      this.bones.neck.rotation.z -= (0.1 + push * 0.05) * s.petted;
+      this.bones.head.rotation.x -= (0.1 + push * 0.07) * s.petted;
+      this.bones.head.rotation.z -= (0.2 + push * 0.12) * s.petted;
+      this.bones.head.rotation.y += (0.1 + s.side * 0.08) * s.petted;
+      this.bones.fl.rotation.x -= Math.max(0, Math.sin(t * 3)) ** 2 * 0.24 * s.petted;
+      this.bones.fr.rotation.x -= Math.max(0, -Math.sin(t * 3)) ** 2 * 0.24 * s.petted;
+      this.bones.t0.rotation.x += 0.35 * s.petted;
+    }
 
-    this.bell.position.x = Math.sin(t * 9) * 0.004 * Math.min(s.gait + s.petted * 0.6, 1);
+    this.bell.position.x = Math.sin(t * 9) * 0.004 * s.petted * 0.6;
     if (t > this.blinkAt + 0.16) this.blinkAt = t + 2 + Math.abs(wobble(t, 9)) * 4;
-    const closed = Math.max(s.sleep, s.petted * 0.94, t > this.blinkAt ? 1 : 0, 0.03);
+    const closed = Math.max(s.petted > 0.55 ? 1 : 0, t > this.blinkAt ? 1 : 0, 0.03);
     this.lid = damp(this.lid, closed, 16, dt);
     // The lid is a half dome; rolling it forward closes the eye.
     for (const l of this.lids) l.rotation.x = -0.75 + this.lid * 2.0;
+    const shut = this.lid > 0.82;
+    for (const e of this.eyes) { for (const o of e.open) o.visible = !shut; e.seam.visible = shut; }
+    // The bright spot goes first, or it would shine through the lid.
+    for (const e of this.eyes) e.open[3]!.visible = this.lid < 0.4;
   }
 }

@@ -8,7 +8,7 @@ const paras = (list: string[]) => list.map((p) => `<p class="text">${esc(p)}</p>
 const chapter = (id: string, inner: string, cls = '') => `<section class="chapter ${cls}" id="${id}"><div class="panel">${inner}</div></section>`;
 const h2 = (s: string) => `<h2>${esc(s)}</h2>`;
 const scene = (id: string, c: { title: string; body: string[] }) => chapter(id, h2(c.title) + paras(c.body));
-const problem = (id: string, c: Case) => chapter(id, `<p class="tag"><span>${esc(c.tag)}</span></p>${h2(c.title)}<p class="text">${esc(c.body)}</p>`, 'is-case');
+const problem = (id: string, c: Case, i: number) => chapter(id, `<p class="tag"><span>${esc(c.tag)}</span></p>${h2(c.title)}<p class="text">${esc(c.body)}</p><div class="turn"><button type="button" class="hint fix" data-fix="${i}">${esc(c.fix)}</button><p class="text result">${esc(c.result)}</p></div>`, 'is-case');
 const out = (l: Link) => `<a href="${l.href}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
 
 const SPEAKER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5z"/><path class="wave" d="M15.2 9a4.2 4.2 0 0 1 0 6M17.6 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="mute" d="m15.5 9.5 5 5m0-5-5 5"/></svg>`;
@@ -41,16 +41,16 @@ export function renderStory(c: Content, base: string) {
 ${chapter('hero', `<h1>${esc(c.hero.name)}</h1><p class="line">${esc(c.hero.line)}</p><p class="begin"><button type="button" id="listen">${SPEAKER}${esc(c.hero.sound)}</button><span>${esc(c.hero.hint)}</span></p>`, 'is-open')}
 ${scene('bed', c.bed)}
 ${scene('mind', c.mind)}
-${scene('crush', c.crush)}
+${chapter('crush', `<h2 class="unseen">${esc(c.crush.title)}</h2>`)}
 ${chapter('purr', h2(c.purr.title) + `<button type="button" class="hint" id="pet">${esc(c.purr.hint)}</button>`)}
 ${scene('desk', c.desk)}
-${problem('queue', c.cases[0])}
-${problem('mail', c.cases[1])}
-${problem('doors', c.cases[2])}
-${problem('tower', c.cases[3])}
+${problem('queue', c.cases[0], 0)}
+${problem('mail', c.cases[1], 1)}
+${problem('doors', c.cases[2], 2)}
+${problem('tower', c.cases[3], 3)}
 ${scene('system', c.system)}
 ${scene('sleep', c.sleep)}
-${chapter('end', `${h2(c.end.title)}<p class="text">${esc(c.end.body)}</p><ul class="links"><li><a class="mail" href="mailto:${EMAIL}">${esc(c.end.write)}</a></li><li><a href="${work}">${esc(c.bar.work)}</a></li>${PROFILES.map((l) => `<li>${out(l)}</li>`).join('')}</ul>`, 'is-open')}
+${chapter('end', `${h2(c.end.title)}${c.end.body ? `<p class="text">${esc(c.end.body)}</p>` : ''}<ul class="links"><li><a class="mail" href="mailto:${EMAIL}">${esc(c.end.write)}</a></li><li><a href="${work}">${esc(c.bar.work)}</a></li>${PROFILES.map((l) => `<li>${out(l)}</li>`).join('')}</ul>`, 'is-open')}
 </main>
 <nav class="marks" aria-label="${esc(c.chapters)}"><ol>${c.stages.map((x, i) => `<li><a href="#${STAGES[i]}"><span><b>${esc(x.time)}</b> ${esc(x.name)}</span></a></li>`).join('')}</ol></nav>
 <p class="purring" id="purring" aria-hidden="true">${esc(c.purr.sound)}</p>
@@ -76,7 +76,7 @@ ${c.cases.map((k) => `<article><p class="said">${esc(k.tag)}</p><h3>${esc(k.work
 ${piece('kfa', 'KFA Entertainment', w.studio, `<div class="torch"><img src="/media/kfa.webp" width="1440" height="900" alt="${esc(w.studio.alt)}"><img class="lit" src="/media/kfa-lit.webp" width="1440" height="900" alt=""></div>`)}
 ${piece('syncparty', 'syncparty', w.party, `<div class="party" id="party">${screen(w.party.you)}<svg class="rings" viewBox="0 0 120 80" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="9"><circle cx="42" cy="40" r="30"/><circle cx="78" cy="40" r="30"/></g><circle cx="42" cy="40" r="8" fill="currentColor"/><circle cx="78" cy="40" r="8" fill="currentColor"/></svg>${screen(w.party.friend)}<button type="button" id="sync" aria-label="${esc(w.party.pauseBoth)}" data-pause="${esc(w.party.pause)}" data-play="${esc(w.party.play)}" data-pause-both="${esc(w.party.pauseBoth)}" data-play-both="${esc(w.party.playBoth)}">${esc(w.party.pause)}</button></div>`)}
 ${piece('night', w.city.name, w.city, `<div class="torch"><img src="/media/night-nightmare.webp" width="1440" height="900" loading="lazy" alt=""><img class="lit" src="/media/night-desk.webp" width="1440" height="900" loading="lazy" alt="${esc(w.city.alt)}"></div>`)}
-<section class="cv" id="cv"><header><h2>${esc(w.cv.heading)}</h2><p>${esc(w.cv.intro)}</p></header>
+<section class="cv" id="cv"><header><h2>${esc(w.cv.heading)}</h2></header>
 <ol>${w.cv.steps.map((x) => `<li><p class="when">${esc(x.when)}</p><div><h3>${esc(x.what)}</h3><p>${esc(x.where)}</p>${x.note ? `<p class="note">${esc(x.note)}</p>` : ''}</div></li>`).join('')}</ol>
 <p class="tools"><b>${esc(w.cv.toolsLabel)}</b> ${esc(w.cv.tools)}</p></section>
 </main>

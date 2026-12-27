@@ -24,7 +24,7 @@ const panels: Panel[] = sections.map((s) => {
   const el = s.querySelector<HTMLElement>('.panel')!;
   return { el, parts: [...el.children] as HTMLElement[], shown: false };
 });
-const last = CHAPTERS.length - 1, ALICE_AT = CHAPTERS.indexOf('purr');
+const last = CHAPTERS.length - 1, ALICE_AT = CHAPTERS.indexOf('purr'), SYSTEM_AT = CHAPTERS.indexOf('system');
 let anchors: number[] = [];
 const measure = () => { const half = sections[0]!.offsetHeight / 2; anchors = sections.map((s) => s.offsetTop + s.offsetHeight / 2 - half); };
 const beatAt = (y: number) => {
@@ -32,6 +32,9 @@ const beatAt = (y: number) => {
   while (i < last - 1 && y > anchors[i + 1]!) i++;
   return clamp(i + (y - anchors[i]!) / (anchors[i + 1]! - anchors[i]!), 0, last);
 };
+
+/** When a chapter's words start to go. The four problems stay until what came of them has been read; the remark after them does not. */
+const away = (i: number) => (i === SYSTEM_AT ? 0.08 : i > ALICE_AT + 1 && i < SYSTEM_AT ? 0.42 : 0.26);
 
 function paintPanels(b: number) {
   panels.forEach((p, i) => {
@@ -44,9 +47,9 @@ function paintPanels(b: number) {
     if (!near) return;
     p.parts.forEach((part, n) => {
       // With Alice nothing is said until the quiet has been felt.
-      const from = i === ALICE_AT ? -0.02 + n * 0.1 : i === 1 ? -0.3 : -0.42;
+      const from = i === ALICE_AT ? -0.02 + n * 0.08 : i === 1 ? -0.3 : -0.42;
       const enter = i === 0 ? 1 : ramp(d, from + n * 0.03, from + 0.18 + n * 0.03);
-      const leave = i === last ? 0 : ramp(d, 0.26 + n * 0.012, 0.4 + n * 0.012);
+      const leave = i === last ? 0 : ramp(d, away(i) + n * 0.012, away(i) + 0.13 + n * 0.012);
       const on = enter * (1 - leave);
       part.style.opacity = on.toFixed(3);
       part.style.transform = still ? 'none' : `translate3d(0, ${((1 - enter) * 34 - leave * 30).toFixed(2)}px, 0)`;
@@ -74,15 +77,15 @@ function paintMarks(b: number) {
 }
 
 const shade = $('#shade'), mist = $('#mist'), purring = $('#purring');
-const SHADE_KEYS: [number, number][] = [[0, 0], [0.42, 0], [0.72, 1], [1.4, 1], [1.5, 0.5], [2.6, 0.5], [2.9, 0.85], [3.4, 0.85], [3.5, 1], [11.44, 1], [11.5, 0]];
+const SHADE_KEYS: [number, number][] = [[0, 0], [0.5, 0], [0.6, 1], [1.4, 1], [1.5, 0.5], [2.6, 0.5], [2.9, 0.85], [3.4, 0.85], [3.5, 1], [11.44, 1], [11.5, 0]];
 let chapter = -1;
 function paint(b: number) {
   paintPanels(b);
   paintMarks(b);
   shade.style.opacity = track(SHADE_KEYS, b).toFixed(3);
-  mist.style.opacity = (1 - ramp(b, 0.24, 0.42) + ramp(b, 11.46, 11.6)).toFixed(3);
+  mist.style.opacity = (1 - ramp(b, 0.46, 0.58) + ramp(b, 11.46, 11.6)).toFixed(3);
   // Heard before anything is seen: she is already there while the eyes are still shut.
-  purring.style.opacity = (ramp(b, 3.44, 3.5) * (1 - ramp(b, 3.7, 3.84))).toFixed(3);
+  purring.style.opacity = (ramp(b, 3.52, 3.58) * (1 - ramp(b, 3.62, 3.74))).toFixed(3);
   const c = Math.round(b);
   if (c !== chapter) { chapter = c; root.dataset.chapter = CHAPTERS[c]!; }
 }
@@ -177,8 +180,10 @@ async function start() {
   if (!still) {
     lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 0.95, autoRaf: false });
   }
+  const fixes = [...document.querySelectorAll<HTMLButtonElement>('.fix')];
   // A still picture shows how its chapter ends, not how it begins.
-  const pose = (n: number) => { stage.jump(n >= ALICE_AT && n < last ? n + 0.24 : n); paint(n === ALICE_AT ? n + 0.24 : n); };
+  const turns = () => fixes.forEach((el, i) => { const turn = el.parentElement!.classList; turn.toggle('done', stage.solved(i) > 0.9); turn.toggle('busy', stage.started(i)); });
+  const pose = (n: number) => { const work = n > ALICE_AT + 1 && n < SYSTEM_AT; stage.jump(n >= ALICE_AT && n < last ? n + (work ? 0.38 : 0.24) : n); paint(n === ALICE_AT ? n + 0.24 : n); turns(); };
   const jump = () => { const b = beatAt(scrollY); if (still) pose(Math.round(b)); else { stage.jump(b); paint(b); } };
   jump();
   let wide = innerWidth, tall = innerHeight;
@@ -198,7 +203,15 @@ async function start() {
   addEventListener('pointermove', (e) => stage.setPointer(e.clientX, e.clientY), { passive: true });
   addEventListener('pointerdown', (e) => { if (onPage(e)) { stage.setPointer(e.clientX, e.clientY, true); pressed = [e.clientX, e.clientY]; } }, { passive: true });
   // A click, not a press: a finger that lands on the window may only be scrolling past.
-  addEventListener('click', (e) => { if (onPage(e) && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 10 && stage.tap() === 'window') { lightUp(); setTimeout(() => { location.href = `mailto:${EMAIL}`; }, 1100); } });
+  addEventListener('click', (e) => { if (onPage(e) && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 10) press(); });
+  const press = () => {
+    const what = stage.tap();
+    if (what === 'window') { lightUp(); setTimeout(() => { location.href = `mailto:${EMAIL}`; }, 1100); }
+    if (what === 'thought') sound.pop();
+    if (still) stage.render();
+  };
+  // The same four fixes, for people who press the button instead of the thing itself.
+  fixes.forEach((el, i) => el.addEventListener('click', () => { stage.solve(i); if (still) { stage.jump(stage.beat); stage.render(); } }));
   addEventListener('pointerup', (e) => stage.releasePointer(e.pointerType === 'touch'), { passive: true });
   addEventListener('pointercancel', () => stage.releasePointer(true), { passive: true });
   document.addEventListener('pointerleave', () => stage.releasePointer(true));
@@ -210,7 +223,7 @@ async function start() {
 
   document.addEventListener('visibilitychange', () => sound.hush(document.hidden));
   const soundButton = $<HTMLButtonElement>('#sound');
-  const listen = async (on?: boolean) => { const now = await sound.toggle(on); soundButton.setAttribute('aria-pressed', String(now)); };
+  const listen = async (on?: boolean) => { const now = await sound.toggle(on); soundButton.setAttribute('aria-pressed', String(now)); root.dataset.sound = now ? 'on' : 'off'; };
   soundButton.addEventListener('click', () => void listen());
   // Watching with sound starts it and goes to bed.
   $('#listen').addEventListener('click', () => { void listen(true); goTo('bed'); });
@@ -230,7 +243,7 @@ async function start() {
   } else {
     let lastTouch = performance.now();
     for (const e of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown', 'scroll'] as const) addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true });
-    let before = performance.now(), frame = 0, crawl = 0, solved = stage.solved;
+    let before = performance.now(), frame = 0, crawl = 0, done = stage.done;
     // Ten frames without drawing tell a slow device from a browser that is holding frames back.
     let probe: number[] | null = null;
     const loop = (now: number) => {
@@ -256,13 +269,13 @@ async function start() {
       stage.target = beatAt(lenis!.scroll);
       stage.update(dt, now / 1000, !moving);
       paint(stage.beat);
-      sound.update({ wind: stage.wind, purr: stage.purring, chaos: stage.chaos, typing: stage.busy });
-      if (stage.solved > solved) sound.settle();
-      solved = stage.solved;
-      if (++frame % 6 === 0) { const h = stage.hover(); document.body.style.cursor = h === 'alice' ? 'grab' : h === 'window' ? 'pointer' : ''; }
+      sound.update({ wind: stage.wind, purr: stage.purring, chaos: stage.chaos, typing: stage.busy, nag: stage.nag });
+      if (stage.done > done) sound.settle();
+      done = stage.done;
+      turns();
+      if (++frame % 6 === 0) { const h = stage.hover(); document.body.style.cursor = h === 'hand' ? 'none' : h === 'alice' ? 'grab' : h ? 'pointer' : ''; }
     };
     requestAnimationFrame(loop);
-    stage.unroll();
   }
   root.classList.add('ready');
   if (import.meta.env.DEV || query.has('debug')) {

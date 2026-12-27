@@ -20,11 +20,15 @@ export interface TahaState {
   /** Forward lean of the upper body, radians. */
   lean: number;
   heading: number;
+  /** How closely the hands follow their targets. */
+  quick: number;
+  /** A key going down under the left and the right hand, 0 … 1. */
+  tap: [number, number];
 }
 
 export class Taha {
   readonly group = new Group();
-  readonly state: TahaState = { left: new Vector3(), right: new Vector3(), look: new Vector3(0, 1.4, -10), lean: 0.1, heading: Math.PI };
+  readonly state: TahaState = { left: new Vector3(), right: new Vector3(), look: new Vector3(0, 1.4, -10), lean: 0.1, heading: Math.PI, quick: 7, tap: [0, 0] };
   readonly lap = new Group();
   private torso = new Group();
   private head = new Group();
@@ -119,6 +123,10 @@ export class Taha {
     this.group.add(this.lap);
   }
 
+  /** Where the fingers of the right hand actually are, and how far they are from its wrist. */
+  fingers(out: Vector3) { return this.arms[1]!.hand.localToWorld(out.set(0, -0.064, 0.01)); }
+  wrist(out: Vector3) { return this.arms[1]!.hand.getWorldPosition(out); }
+
   settle() {
     for (const arm of this.arms) arm.at.copy(arm.s > 0 ? this.state.left : this.state.right);
   }
@@ -137,7 +145,7 @@ export class Taha {
 
     for (const arm of this.arms) {
       const goal = arm.s > 0 ? s.left : s.right;
-      arm.at.x = damp(arm.at.x, goal.x, 7, dt); arm.at.y = damp(arm.at.y, goal.y, 7, dt); arm.at.z = damp(arm.at.z, goal.z, 7, dt);
+      arm.at.x = damp(arm.at.x, goal.x, s.quick, dt); arm.at.y = damp(arm.at.y, goal.y, s.quick, dt); arm.at.z = damp(arm.at.z, goal.z, s.quick, dt);
       const hand = this.torso.worldToLocal(this.a.copy(arm.at));
       const shoulder = this.b.set(arm.s * SHOULDER.x, SHOULDER.y - 0.56, SHOULDER.z);
       const dir = hand.clone().sub(shoulder);
@@ -155,6 +163,7 @@ export class Taha {
       aim(arm.fore, elbow, hand);
       arm.hand.position.copy(hand);
       arm.hand.quaternion.copy(arm.fore.quaternion);
+      arm.hand.rotateX(-0.22 - s.tap[arm.s > 0 ? 0 : 1] * 0.3);
     }
   }
 }

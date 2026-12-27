@@ -1,7 +1,7 @@
 import {
-  BoxGeometry, BufferAttribute, CylinderGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector2, type BufferGeometry,
+  AdditiveBlending, BoxGeometry, BufferAttribute, CylinderGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, Vector2, type BufferGeometry,
 } from 'three/webgpu';
-import { attribute, cos, float, fract, hash, max, mix, normalLocal, positionGeometry, sin, step, time, transformNormalToView, uniform, varying, vec3 } from 'three/tsl';
+import { attribute, cos, float, fract, hash, max, mix, normalLocal, positionGeometry, sin, step, time, transformNormalToView, uniform, uv, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { smoothstep } from './ease';
 import { rim, type Node } from './felt';
@@ -47,7 +47,7 @@ const solid = (g: BufferGeometry, m: MeshStandardNodeMaterial, parent: Group, x 
 const instanced = (g: BufferGeometry, m: MeshStandardNodeMaterial, parent: Group) => { const o = solid(g, m, parent); o.frustumCulled = false; return o; };
 const plate = (parent: Group, w = 1, d = 0.8) => solid(new BoxGeometry(w, 0.03, d), matter(vec3(0.035, 0.05, 0.058)), parent, 0, 0.015, 0);
 
-export interface Problem { group: Group; solve: ReturnType<typeof uniform>; pose?(s: number, t: number): void }
+export interface Problem { group: Group; hit?: Mesh; solve: ReturnType<typeof uniform>; /** `s` is how solved it is, `u` how far the hand that does it has got. */ pose?(s: number, t: number, u: number): void }
 
 /** Everybody waits in one line for one gate; then there are five, and nobody waits. */
 function queue(): Problem {
@@ -76,7 +76,7 @@ function queue(): Problem {
 
   const lamp = new MeshStandardNodeMaterial({ color: '#000' });
   lamp.emissiveNode = mix(ALARM.mul(sin(time.mul(5)).mul(0.6).add(2)), WARM.mul(2.4), s);
-  const gates = [0, -2, 1, -1, 2].map((k) => {
+  const gates = [0, -2, -1, 1, 2].map((k) => {
     const gate = new Group(), frame = matter(vec3(0.16, 0.2, 0.22));
     for (const side of [-1, 1]) solid(new BoxGeometry(0.022, 0.24, 0.04), frame, gate, side * 0.075, 0.12, 0);
     solid(new BoxGeometry(0.172, 0.035, 0.05), frame, gate, 0, 0.255, 0);
@@ -88,7 +88,7 @@ function queue(): Problem {
   return { group, solve, pose(v) { gates.forEach((o, i) => { if (!i) return; const k = smooth(clamp(v * 2 - i * 0.2)); o.position.y = lerp(-0.3, 0.03, k); o.visible = k > 0.01; }); } };
 }
 
-/** Envelopes nobody saw coming; then a ring lights up first, and they land in a tidy pile. */
+/** Envelopes nobody saw coming; then a lamp lights up first, and they land in a tidy pile. */
 function mail(): Problem {
   const group = new Group(), solve = uniform(0), s: Node = solve;
   plate(group, 0.95, 0.75);
@@ -103,7 +103,9 @@ function mail(): Problem {
   const turn = r.z.mul(6.3).add(mix(time.mul(0.8), 0, pile)), tilt = mix(time.mul(r.y.add(0.7)).add(r.x.mul(6)), r.y.sub(0.5).mul(0.25), pile);
   const go = smoothstep(r.x.mul(0.45), r.x.mul(0.45).add(0.55), s);
   const stack = r.w.mod(2), level = r.w.mul(0.5).floor();
-  const loose = spinY(spinX(positionGeometry, tilt), turn).add(vec3(r.x.sub(0.5).mul(0.62), y, r.z.sub(0.5).mul(0.46)));
+  // They fade in and out at the ends of the fall, so none of them ever pops.
+  const whole = mix(smoothstep(float(0), float(0.08), fall).mul(smoothstep(float(1), float(0.93), fall)), float(1), pile);
+  const loose = spinY(spinX(positionGeometry.mul(whole), tilt), turn).add(vec3(r.x.sub(0.5).mul(0.62), y, r.z.sub(0.5).mul(0.46)));
   const tidy = positionGeometry.add(vec3(stack.sub(0.5).mul(0.3), level.mul(0.0125).add(0.038), 0));
   const p: Node = positionGeometry, up = step(0.5, normalLocal.y), settled: Node = varying(go);
   // A flap, and a red stamp that is no longer needed once somebody has looked in time.
@@ -114,12 +116,17 @@ function mail(): Problem {
   m.positionNode = mix(loose, tidy, go);
   m.normalNode = transformNormalToView(mix(spinY(spinX(normalLocal, tilt), turn), normalLocal, go));
   instanced(g, m, group);
-  const glow = new MeshStandardNodeMaterial({ color: '#1a0b02' });
-  glow.emissiveNode = vec3(1, 0.42, 0.06).mul(sin(time.mul(3.2)).mul(0.5).add(1.7));
-  const halo = solid(new TorusGeometry(0.4, 0.009, 8, 60), glow, group, 0, 0.62, 0);
-  halo.rotation.x = Math.PI / 2;
-  halo.castShadow = false;
-  return { group, solve, pose(v) { const k = smooth(clamp(v * 2.2)); halo.scale.setScalar(Math.max(k, 0.001)); halo.visible = k > 0.01; halo.position.y = lerp(1.1, 0.62, k); } };
+  // A small warning lamp on a post. It is set down first; from then on it is lit before anything lands.
+  const glow = new MeshStandardNodeMaterial({ color: '#2a1204', roughness: 0.35 });
+  glow.emissiveNode = vec3(1, 0.4, 0.05).mul(sin(time.mul(3.2)).mul(0.5).add(1.9)).mul(s.mul(1.6).min(1));
+  const post = new Group(), metal = matter(vec3(0.16, 0.2, 0.22));
+  solid(new CylinderGeometry(0.055, 0.062, 0.02, 20), metal, post, 0, 0.01, 0);
+  solid(new CylinderGeometry(0.0095, 0.0095, 0.46, 10), metal, post, 0, 0.24, 0);
+  solid(new CylinderGeometry(0.04, 0.04, 0.022, 20), metal, post, 0, 0.475, 0);
+  solid(new SphereGeometry(0.037, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.35, 1), glow, post, 0, 0.485, 0);
+  post.position.set(0.36, 0.03, 0.2);
+  group.add(post);
+  return { group, solve, pose(_v, _t, u) { const far = 1 - smooth(clamp(u / 0.24)), above = 1 - smooth(clamp((u - 0.2) / 0.07)); post.position.set(0.36 + far * 1.5, 0.03 + above * 0.07 + far * 0.1, 0.2 + far * 2.2); post.visible = u > 0.02; } };
 }
 
 /** Five doors, five keys; then one, standing open. */
@@ -143,8 +150,15 @@ function doors(): Problem {
   });
   const light = new MeshStandardNodeMaterial({ color: '#000' });
   light.emissiveNode = WARM.mul(s.mul(1.15));
-  const beyond = solid(new PlaneGeometry(0.26, 0.54), light, group, 0, 0.3, -0.02);
+  const beyond = solid(new PlaneGeometry(0.27, 0.585), light, group, 0, 0.385, -0.02);
   beyond.castShadow = false;
+  // Light falls out of the open door onto the ground in front of it.
+  const fallen = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+  { const u: Node = uv(), away: Node = u.y.oneMinus(); fallen.colorNode = WARM.mul(smoothstep(float(0.5), float(0.1), u.x.sub(0.5).abs().div(away.mul(0.55).add(0.45)))).mul(away.oneMinus().pow(1.6)).mul(s).mul(0.55); }
+  const pool = new Mesh(new PlaneGeometry(0.62, 0.36), fallen);
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.034, 0.2);
+  group.add(pool);
   return {
     group, solve,
     pose(v, t) {
@@ -162,8 +176,8 @@ function doors(): Problem {
   };
 }
 
-const FLOORS = 17;
-/** Every floor turned its own way; then a line of light to build along, and it keeps growing by itself. */
+const FLOORS = 13;
+/** Every floor turned its own way; then a line of light runs up beside them and they swing round to meet it. */
 function tower(): Problem {
   const group = new Group(), solve = uniform(0), s: Node = solve;
   plate(group, 0.8, 0.8);
@@ -171,29 +185,36 @@ function tower(): Problem {
   for (let i = 0; i < FLOORS; i++) level[i] = i;
   const g = many(new BoxGeometry(0.36, 0.05, 0.36), FLOORS, { level: [level, 1] });
   const i: Node = attribute('level', 'float');
-  const go = smoothstep(i.mul(0.035), i.mul(0.035).add(0.4), s);
-  const late = i.greaterThan(10.5).select(1, 0), there = mix(float(1), go, late);
+  const go = smoothstep(i.mul(0.042).add(0.06), i.mul(0.042).add(0.42), s);
   const turn = sin(i.mul(2.3)).mul(0.85).add(sin(time.mul(0.8).add(i.mul(1.3))).mul(0.07)).mul(go.oneMinus());
   const slip = vec3(sin(i.mul(1.7)).mul(0.1), 0, cos(i.mul(2.9)).mul(0.09)).mul(go.oneMinus());
   const calm: Node = varying(go), n: Node = varying(i);
   const p: Node = positionGeometry, pane = step(0.25, fract(p.x.add(p.z).mul(19))).mul(step(p.y.abs(), 0.013)).mul(step(normalLocal.y.abs(), 0.5));
   const lit = step(0.4, hash(p.x.add(p.z).mul(19).floor().add(n.mul(31)).add(300)));
   const m = matter(mix(vec3(0.2, 0.24, 0.27), vec3(0.34, 0.3, 0.26), calm), mix(vec3(0.3, 0.55, 0.9).mul(sin(time.mul(7).add(n.mul(9))).mul(0.4).add(0.6)), WARM.mul(0.8), calm).mul(pane).mul(lit));
-  m.positionNode = spinY(p.mul(there.max(0.001)), turn).add(slip).add(vec3(0, i.mul(0.058).add(0.058).add(there.oneMinus().mul(0.5)), 0));
+  m.positionNode = spinY(p, turn).add(slip).add(vec3(0, i.mul(0.058).add(0.058), 0));
   m.normalNode = transformNormalToView(spinY(normalLocal, turn));
   instanced(g, m, group);
   const beam = new MeshStandardNodeMaterial({ color: '#000' });
   beam.emissiveNode = WARM.mul(2.6);
   const rule = solid(new CylinderGeometry(0.005, 0.005, 1, 8).translate(0, 0.5, 0), beam, group, 0.2, 0.03, 0.2);
   rule.castShadow = false;
-  return { group, solve, pose(v) { const k = smooth(clamp(v * 2.4)); rule.scale.y = Math.max(k * 1.08, 0.001); rule.visible = k > 0.01; } };
+  return { group, solve, pose(v) { const k = smooth(clamp(v * 2.4)), gone = smooth(clamp(v * 5 - 4)); rule.scale.y = Math.max(k * 0.83, 0.001); rule.scale.x = rule.scale.z = 1 - gone; rule.visible = k > 0.01 && gone < 0.99; } };
 }
 
 export class Problems {
   readonly group = new Group();
   readonly all: Problem[] = [queue(), mail(), doors(), tower()];
-  constructor() { for (const p of this.all) this.group.add(p.group); }
-  update(solved: number[], t: number) {
-    this.all.forEach((p, i) => { p.solve.value = solved[i]!; p.pose?.(solved[i]!, t); });
+  constructor() {
+    for (const p of this.all) {
+      const hit = (p.hit = new Mesh(new BoxGeometry(1.05, 1.1, 0.95), new MeshBasicNodeMaterial()));
+      hit.position.y = 0.5;
+      hit.visible = false;
+      p.group.add(hit);
+      this.group.add(p.group);
+    }
+  }
+  update(solved: number[], reached: number[], t: number) {
+    this.all.forEach((p, i) => { p.solve.value = solved[i]!; p.pose?.(solved[i]!, t, reached[i]!); });
   }
 }

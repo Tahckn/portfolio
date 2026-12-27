@@ -3,13 +3,13 @@ import {
 } from 'three/webgpu';
 import {
   attribute, cameraPosition, cos, exp, float, fract, hash, instanceIndex, max, mix, mod, mx_noise_float, normalGeometry, normalWorld, normalWorldGeometry,
-  positionGeometry, positionLocal, positionWorld, sin, step, time, uniform, uv, varying, vec2, vec3,
+  positionGeometry, positionLocal, positionWorld, screenSize, screenUV, sin, step, time, uniform, uv, varying, vec2, vec3,
 } from 'three/tsl';
 import { smoothstep } from './ease';
 import type { Node } from './felt';
 import { AVENUE, avenueX, GROUND, ofZone, place, uCalm, uEvening, uRoll } from './grid';
 import { rng } from './math';
-import { uDawn, uDay, uGlow, uMoon, uNight, uSkyLow, uSkyTop, uWind } from './sky';
+import { uDawn, uDay, uGlow, uMoon, uNight, uSkyLow, uSkyTop, uTouch, uWind } from './sky';
 
 /** Night air: the further something is, the more it dissolves into the glow above the city. */
 const air = (z: Node, near = -24, far = -92): Node => smoothstep(float(near), float(far), z);
@@ -106,14 +106,19 @@ function city(blocks: Block[], dream = false) {
   const warm = mix(vec3(1, 0.5, 0.17), vec3(1, 0.72, 0.4), r2);
   const harsh = mix(vec3(0.62, 0.82, 1), vec3(1, 0.2, 0.12), step(0.86, r3));
   const restless = step(0.38, hash(key.add(time.mul(r2.mul(1.5).add(0.5)).floor().mul(13))));
+  // Nobody needs a lamp once it is light outside.
+  const dark = (uDay as Node).mul(0.94).oneMinus();
   const share = mix(float(0.42), (uEvening as Node).mul(0.2).add(0.085), calm).mul(id.mul(0.8).add(0.6));
-  const light = mix(harsh.mul(restless).mul(r2.mul(0.9).add(0.55)), warm.mul(r2.mul(1.1).add(0.55)), calm).mul(step(r1, share));
+  // Wherever the visitor points, people switch their lights on, one window at a time.
+  const touch: Node = uTouch, reach = screenUV.sub(touch.xy).mul(vec2(screenSize.x.div(screenSize.y), 1)).length();
+  const near = dream ? float(0) : smoothstep(float(0.2), float(0.03), reach).mul(touch.z);
+  const light = mix(harsh.mul(restless).mul(r2.mul(0.9).add(0.55)), warm.mul(r2.mul(1.1).add(0.55)), calm).mul(step(r1, share)).add(warm.mul(1.15).mul(step(share, r1)).mul(step(r1, share.add(near.mul(0.8))))).mul(dream ? 1 : dark);
 
   const z: Node = positionWorld.z;
   const street = exp(p.y.mul(-0.55)).mul(0.17).mul(calm.mul(0.8).add(0.2));
   const facade = mix(vec3(0.008, 0.014, 0.018), vec3(0.02, 0.027, 0.032), id).mul(n.x.abs().mul(0.5).add(0.8)).add(mix(vec3(0.5, 0.2, 0.2), vec3(1, 0.42, 0.14), calm).mul(street).mul(id.mul(0.8).add(0.35)));
-  const day = (uDay as Node).mul(0.1);
-  const top = vec3(0.17, 0.24, 0.32).mul(0.85).add(day);
+  const day = vec3(0.62, 0.7, 0.82).mul((uDay as Node).mul(0.36)).mul(n.x.abs().mul(0.35).add(0.75)).mul(id.mul(0.4).add(0.7));
+  const top = vec3(0.17, 0.24, 0.32).mul(0.85).add(day.mul(1.5));
   const col = mix(facade.add(day.mul(0.55)), dream ? top.mul(0.22) : top, roof).add(light.mul(pane).mul(uGlow));
   m.colorNode = dream ? col.mul(smoothstep(float(62), float(12), positionWorld.sub(cameraPosition).length())) : mix(col, uSkyLow, air(z).mul(0.8));
   const mesh = new Mesh(g, m);
@@ -186,7 +191,7 @@ function lamps() {
   g.instanceCount = spots.length / 3;
   const m = new MeshBasicNodeMaterial(), at: Node = attribute('spot', 'vec3');
   m.positionNode = positionGeometry.mul(at.z.div(-26).max(1)).add(at);
-  m.colorNode = vec3(1, 0.58, 0.24).mul((uCalm as Node).x.mul(2.1).add(0.35)).mul(uGlow);
+  m.colorNode = vec3(1, 0.58, 0.24).mul((uCalm as Node).x.mul(2.1).add(0.35)).mul(uGlow).mul((uDay as Node).mul(1.6).min(1).oneMinus());
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false;
   return mesh;

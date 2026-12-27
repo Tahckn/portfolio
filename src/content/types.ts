@@ -1,7 +1,7 @@
 export type Locale = 'tr' | 'en';
 
 /** One of the four problems: what people said about it, what the story tells, and what the work page adds. */
-export interface Case { tag: string; title: string; body: string; work: { name: string; problem: string; done: string; changed: string } }
+export interface Case { tag: string; title: string; body: string; /** What the visitor can do about it, and what is said once it is done. */ fix: string; result: string; work: { name: string; problem: string; done: string; changed: string } }
 export interface Step { when: string; what: string; where: string; note?: string }
 export interface Link { label: string; href: string }
 
@@ -40,7 +40,7 @@ export interface Content {
     intro: string;
     cases: { heading: string; intro: string; problem: string; done: string; changed: string };
     own: { heading: string; intro: string };
-    cv: { heading: string; intro: string; steps: Step[]; toolsLabel: string; tools: string };
+    cv: { heading: string; steps: Step[]; toolsLabel: string; tools: string };
     studio: { line: string; body: string; alt: string; links: Link[] };
     party: { line: string; body: string; pause: string; play: string; pauseBoth: string; playBoth: string; you: string; friend: string; links: Link[] };
     city: { name: string; line: string; body: string; alt: string; links: Link[] };

@@ -7,18 +7,17 @@ import { uRim, type Node } from './felt';
 import { float, interleavedGradientNoise, mix, pass, screenCoordinate, screenUV, texture as textureNode, time, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import { smoothstep } from './ease';
-import { uCalm, uEvening, uRoll, type P3 } from './grid';
+import { uCalm, uEvening, uRoll } from './grid';
+import { Hand } from './hand';
 import { buildLandscape } from './landscape';
 import { clamp, damp, glide, lerp, pulse, ramp, rng, smooth, track, wobble } from './math';
 import { Problems, uFear } from './problems';
 import { buildRoom, COFFEE, DESK, SEAT, type Room } from './room';
-import { uDawn, uDay, uGlow, uMoon, uNight, uSkyLow, uSkyTop, uWind } from './sky';
+import { uDawn, uDay, uGlow, uMoon, uNight, uSkyLow, uSkyTop, uTouch, uWind } from './sky';
 import {
-  ALICE, arriving, BENCH, CALL, CALM, CEILING, CHAIR, CHAOS, DRAWN, DREAM_Y, EVENING, frame, GIANTS, HELD, LEAN, LIDS, MOODS, onScreen, PLAN, POINTER_FROM, PURR, ROW, SHADE, SHOTS, SOLVE, STRANDS,
-  TALL_BACK, TALL_X, valley, WINDOW_OPEN, type Stand,
+  ALICE, CALL, CALM, CEILING, CHAIR, CHAOS, DREAM_Y, EVENING, FLASH, GIANTS, LEAN, LIDS, MOODS, PLAN, POINTER_FROM, PURR, SHADE, SHOTS, SOLVE, SPOTS, TALL_BACK, TALL_X, TO_WINDOW, type Stand,
 } from './story';
 import { Taha } from './taha';
-import { sample, Thread, type Shape } from './thread';
 
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -32,8 +31,8 @@ export interface WorldOptions {
 }
 
 const TIERS = {
-  full: { blocks: 760, flakes: 900, mist: 4, post: true, mirror: true, layers: 14, cell: 0.0105, thread: 2800, line: 900, nap: 7, shadow: 2048, dpr: 2 },
-  small: { blocks: 420, flakes: 420, mist: 2, post: true, mirror: false, layers: 9, cell: 0.0125, thread: 1800, line: 600, nap: 4, shadow: 1024, dpr: 1.75 },
+  full: { blocks: 760, flakes: 900, mist: 4, post: true, mirror: true, layers: 14, cell: 0.0105, nap: 7, shadow: 2048, dpr: 2 },
+  small: { blocks: 420, flakes: 420, mist: 2, post: true, mirror: false, layers: 9, cell: 0.0125, nap: 4, shadow: 1024, dpr: 1.75 },
 };
 
 export class World {
@@ -52,31 +51,32 @@ export class World {
   private pipeline: RenderPipeline | null = null;
   private uLids = uniform(0);
   private uDread = uniform(0);
+  private uFlash = uniform(0);
   private land!: ReturnType<typeof buildLandscape>;
   private room!: Room;
   private alice!: Alice;
+  private hand!: Hand;
   private taha!: Taha;
   private problems!: Problems;
-  private thoughts: { mesh: Mesh; home: Vector3; over: Vector3; big: boolean; seed: number; uSeen: { value: number } }[] = [];
-  /** Winds through the nightmare; on the desk it joins the four problems up. */
-  private knot!: Thread;
-  /** The line from the mountain: it opens the story, and at the end the visitor holds it. */
-  private line!: Thread;
-  private shapes: Shape[] = [];
+  private thoughts: { mesh: Mesh; home: Vector3; over: Vector3; big: boolean; seed: number; uSeen: { value: number }; spare: boolean; born: number; off: Vector2 }[] = [];
+  /** What the visitor has done to each problem, on top of what scrolling does. */
+  private touched = [0, 0, 0, 0];
+  private pushed = [false, false, false, false];
+  private reached = [0, 0, 0, 0];
+  private solving = [0, 0, 0, 0];
+  private lifted = [0, 0, 0, 0];
+  private sip = { p: -1, wait: 1 };
   private pointer = new Vector2(0, 0);
   private aim = new Vector2(0, 0);
   private hasPointer = false;
   private pressing = false;
   private ray = new Raycaster();
   private velocity = 0;
-  private aliceAt = new Vector3();
+  private contact = 0;
   private petAmount = 0;
   private typing = 0;
   private yours = 0;
   private teased = false;
-  private intro = 1;
-  private tip = new Vector3();
-  private tipReady = false;
   private pixelRatio = 1;
   private v = new Vector3();
   private w = new Vector3();
@@ -88,9 +88,6 @@ export class World {
   }
 
   dispose() { this.renderer.dispose(); }
-
-  /** Lets the line run out from the summit when the page opens. */
-  unroll() { if (this.beat < 0.5) this.intro = 0; }
 
   get backend() {
     return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
@@ -113,16 +110,10 @@ export class World {
     const steps: (() => void)[] = [
       () => { this.land = buildLandscape(scene, q); },
       () => { this.room = buildRoom(q.mirror); scene.add(this.room.group, this.room.lamp); },
-      () => { this.alice = new Alice({ layers: q.layers, cell: q.cell }); scene.add(this.alice.group); },
+      () => { this.alice = new Alice({ layers: q.layers, cell: q.cell }); scene.add(this.alice.group); this.hand = new Hand(q.nap); scene.add(this.hand.group); },
       () => { this.taha = new Taha({ layers: q.nap }); this.taha.group.position.set(SEAT[0], 0, SEAT[2]); scene.add(this.taha.group); this.room.chair.rotation.y = Math.PI; },
       () => { this.problems = new Problems(); scene.add(this.problems.group); },
       () => {
-        const sides = o.small ? 6 : 7;
-        this.knot = new Thread(q.thread, sides);
-        this.line = new Thread(q.line, sides);
-        scene.add(this.knot.mesh, this.line.mesh);
-        this.shapes = STRANDS.map((s) => sample(q.thread, s.curve));
-        this.outdoors = sample(q.line, arriving());
         this.buildThoughts();
       },
     ];
@@ -152,7 +143,7 @@ export class World {
     // Compile everything and draw it once up front, so nothing hitches mid-scroll.
     this.pose(0, 0.016, 0, true);
     const culled: Object3D[] = [];
-    for (const x of [this.room.group, this.taha.group, this.alice.group, this.knot.mesh, this.line.mesh, this.land.group, this.land.dream, this.land.visitor.group, this.problems.group, ...this.thoughts.map((w) => w.mesh)]) x.visible = true;
+    for (const x of [this.room.group, this.taha.group, this.alice.group, this.hand.group, this.land.group, this.land.dream, this.land.visitor.group, this.problems.group, ...this.thoughts.map((w) => w.mesh)]) x.visible = true;
     sun.shadow.autoUpdate = true;
     scene.traverse((x) => { if (x.frustumCulled) { x.frustumCulled = false; culled.push(x); } });
     await r.compileAsync(scene, this.camera);
@@ -178,13 +169,14 @@ export class World {
     // Eyelids: two soft curves that meet a little below the middle.
     const eye: Node = screenUV.sub(vec2(0.5, 0.54)), gap: Node = (this.uLids as Node).oneMinus().mul(1.25);
     const lids = smoothstep(gap, gap.sub(0.22), eye.y.abs().mul(2).add(eye.x.mul(eye.x).mul(0.9)).add((this.uLids as Node).mul(0.24)));
-    this.pipeline = new RenderPipeline(this.renderer, vec4(graded.mul(edge.mul(0.82).add(0.18)).add(grain.mul(luma.add(0.12).clamp(0, 0.6))).max(0).mul(lids).add(vec3(0.14, 0, 0.005).mul(edge.oneMinus()).mul(this.uDread).mul(lids)), 1));
+    const warm: Node = this.uFlash;
+    this.pipeline = new RenderPipeline(this.renderer, vec4(mix(graded.mul(edge.mul(0.82).add(0.18)).add(grain.mul(luma.add(0.12).clamp(0, 0.6))).max(0).mul(lids).add(vec3(0.14, 0, 0.005).mul(edge.oneMinus()).mul(this.uDread).mul(lids)), vec3(1.0, 0.6, 0.29).mul(edge.mul(0.5).add(0.5)), warm), 1));
   }
 
   /** Phrases that hang in the dark. No paper, no frame: just words that will not leave. */
   private buildThoughts() {
     const rand = rng(12), words = this.o.thoughts;
-    const spots = [...words, ...words.slice(4)];
+    const spots = [...words, ...words.slice(4), ...words.slice(4)];
     spots.forEach((text, i) => {
       const c = document.createElement('canvas'), g = c.getContext('2d')!, big = i < 4;
       const font = `${big ? 700 : 560} 92px "Handjet Variable", sans-serif`;
@@ -192,7 +184,8 @@ export class World {
       c.width = Math.ceil(g.measureText(text).width) + 24; c.height = 118;
       g.font = font; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, 12, 62);
       const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
-      const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+      // The four that matter are never hidden behind anything.
+      const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: !big });
       const tone = big ? vec3(1, 0.52, 0.2) : i % 5 === 0 ? vec3(0.95, 0.2, 0.16) : vec3(0.62, 0.74, 0.9);
       m.colorNode = tone.mul(big ? 1.5 : 0.8);
       const uSeen = uniform(0);
@@ -201,9 +194,9 @@ export class World {
       const mesh = new Mesh(new PlaneGeometry((h * c.width) / c.height, h), m);
       mesh.renderOrder = 5;
       const near = GIANTS[i]?.[0], a = rand() * Math.PI * 2, r = 2.2 + rand() * 3.8;
-      const home = near ? new Vector3(near[0] - 0.4, DREAM_Y + [2.6, 3.4, 3.5, 4.6][i]!, near[2] + 1.2) : new Vector3(0.6 + (rand() - 0.35) * 9, DREAM_Y - 1.8 + rand() * 6, -5 - rand() * 40);
+      const home = near ? new Vector3(near[0] + [-0.6, -1.5, -1.8, 0.4][i]!, DREAM_Y + [1.7, 5.6, 4.2, 8.6][i]!, near[2] + 1.2) : new Vector3(0.6 + (rand() - 0.35) * 9, DREAM_Y - 1.8 + rand() * 6, -5 - rand() * 40);
       const over = new Vector3(1.2 + Math.cos(a) * r, DREAM_Y + 3.6 + rand() * 3.4, -32 + Math.sin(a) * r * 0.7);
-      this.thoughts.push({ mesh, home, over, big, seed: rand() * 9, uSeen });
+      this.thoughts.push({ mesh, home, over, big, seed: rand() * 9, uSeen, spare: i >= words.length, born: 0, off: new Vector2() });
       this.scene.add(mesh);
     });
   }
@@ -219,14 +212,8 @@ export class World {
     this.height = h;
     this.applySize();
     this.camera.aspect = w / h;
-    // Turning a phone recomposes the outdoor line for the new shape of the screen.
-    const squeeze = w / h < 0.9 ? 0.6 : 1;
-    if (squeeze !== frame.squeeze) {
-      frame.squeeze = squeeze;
-      if (this.outdoors) sample(this.line.count, arriving(), this.outdoors);
-    }
     const last = this.land?.visitor;
-    if (last) last.group.position.set(w / h < 0.9 ? 1.75 : 4.95, (w / h < 0.9 ? 2.9 : 1.3) - last.top, -14);
+    if (last) last.group.position.set(w / h < 0.9 ? 1.0 : 3.5, (w / h < 0.9 ? 2.9 : 1.3) - last.top, -14);
   }
   private placed = false;
   private width = 1;
@@ -245,24 +232,36 @@ export class World {
     this.pressing = false;
     if (leave) this.hasPointer = false;
   }
-  /** What a click landed on. */
-  tap(): 'window' | null {
-    if (!this.overWindow()) return null;
-    this.light();
-    return 'window';
+  /** What a click landed on, after doing what that thing does. */
+  tap(): 'window' | 'problem' | 'thought' | null {
+    if (this.overWindow()) { this.light(); return 'window'; }
+    const i = this.overProblem();
+    if (i >= 0 && this.solving[i]! < 0.5) { this.solve(i); return 'problem'; }
+    return this.split() ? 'thought' : null;
   }
+  /** Sets one of the four right without waiting for the scroll. */
+  solve(i: number) { this.pushed[i] = true; if (this.o.still) this.touched[i] = 1; }
+  /** 0 … 1 for each of the four. */
+  solved(i: number) { return this.solving[i]!; }
   /** Lights the last window. */
   light() { this.yours = 1; if (this.o.still) this.land.visitor.uYours.value = 1; }
   /** The window stirs while somebody is about to press the button that belongs to it. */
   tease(on: boolean) { this.teased = on; }
-  /** What the pointer is over, so the page can pick a cursor. */
-  hover(): 'alice' | 'window' | null {
+  /** What the pointer is over, so the page can pick a cursor. In bed the visitor's hand takes its place. */
+  hover(): 'hand' | 'alice' | 'window' | 'problem' | 'thought' | null {
     if (!this.hasPointer) return null;
-    if (this.overAlice()) return 'alice';
-    return this.overWindow() ? 'window' : null;
+    if (this.overAlice()) return this.beat < 4.43 ? 'hand' : 'alice';
+    if (this.overWindow()) return 'window';
+    const i = this.overProblem();
+    if (i >= 0) return this.solving[i]! < 0.5 ? 'problem' : null;
+    return this.overThought() ? 'thought' : null;
   }
   /** How many of the problems are solved. */
-  get solved() { return SOLVE.filter((k) => track(k, this.beat) > 0.8).length; }
+  get done() { return this.solving.filter((v) => v > 0.8).length; }
+  /** What will not leave him alone until it is dealt with. */
+  get nag(): 'phone' | 'mail' | null { const b = this.beat; return b > 5.62 && b < 6.55 && this.solving[0]! < 0.5 ? 'phone' : b > 6.66 && b < 7.55 && this.solving[1]! < 0.5 ? 'mail' : null; }
+  /** How far the visitor or the scroll has got with one of the four, before it is done. */
+  started(i: number) { return this.reached[i]! > 0.02; }
   /** His hands are moving. */
   get busy() { return this.typing > 0.12 && this.beat > 5.5 && this.beat < 9.5; }
   /** 0 … 1: how loud it is in his head, and how close the purring is. */
@@ -273,6 +272,30 @@ export class World {
     return this.ray.intersectObject(o, false)[0];
   }
   private overAlice() { return this.beat > 3.9 && this.beat < 11.3 && this.alice.group.visible && !!this.hits(this.alice.hit); }
+  /** The problem under the pointer, while its own chapter is on. */
+  private overProblem() {
+    const i = Math.round(this.beat) - 6;
+    return this.hasPointer && i >= 0 && i < 4 && Math.abs(this.beat - i - 6) < 0.42 && this.hits(this.problems.all[i]!.hit!) ? i : -1;
+  }
+  private overThought() {
+    if (!this.hasPointer || this.beat < 1.6 || this.beat > 3.4) return undefined;
+    return this.thoughts.find(({ mesh, uSeen }) => mesh.visible && uSeen.value > 0.25 && !!this.hits(mesh));
+  }
+  /** Pushing a thought away only ever gives you two more. */
+  private split() {
+    const from = this.overThought();
+    if (!from) return false;
+    const next = this.thoughts.filter((w) => w.spare && !w.born).slice(0, 2);
+    next.forEach((w, n) => {
+      w.born = performance.now();
+      const side = n ? 1 : -1;
+      w.home.copy(from.mesh.position).add(this.a.set(side * 0.9, 0.55 - n * 0.9, 0.5).applyQuaternion(this.camera.quaternion));
+      w.over.copy(w.home).lerp(from.over, 0.5);
+      w.off.set(-side * 0.8, 0);
+    });
+    from.off.y += 0.9;
+    return true;
+  }
   private overWindow() { return this.beat > 11.72 && this.hasPointer && !!this.hits(this.land.visitor.hit); }
 
   /** Moves straight to a point of the story. */
@@ -343,17 +366,15 @@ export class World {
 
   /** Leaves out whatever the camera cannot see in this part of the story. It always looks towards the mountain. */
   private cull(b: number) {
-    const dream = b >= SHOTS[1]!.from && b < SHOTS[2]!.from;
-    const inside = !dream && this.camera.position.z > -2.8 && b > 0.25 && b < POINTER_FROM;
+    const dream = isDream(b);
+    const inside = !dream && b >= SHOTS[1]!.from && b < POINTER_FROM;
     this.room.group.visible = this.alice.group.visible = inside;
-    this.taha.group.visible = this.room.jacket.visible = inside && b > SHOTS[3]!.from && b < SHOTS[4]!.from;
-    this.room.jacket.visible = inside;
-    this.problems.group.visible = dream || (inside && b > SHOTS[3]!.from);
+    if (!inside) this.hand.group.visible = false;
+    this.taha.group.visible = inside && atDesk(b);
+    this.problems.group.visible = dream || (inside && b >= SHOTS[4]!.from);
     this.land.group.visible = !dream;
     this.land.dream.visible = dream;
-    this.knot.mesh.visible = dream || (b > 6.1 && b < 11.45);
-    this.line.mesh.visible = b < 1.45 || b > POINTER_FROM;
-    this.land.visitor.group.visible = b > POINTER_FROM - 0.05;
+    this.land.visitor.group.visible = b < 0.62 || b > POINTER_FROM - 0.05;
     // Never add or remove lights here: that would rebuild every shader.
     this.sun.shadow.autoUpdate = inside;
   }
@@ -363,16 +384,27 @@ export class World {
     this.poseWeather(b, t);
     this.poseCamera(b, dt, t);
     this.cull(b);
-    this.poseProblems(b, t);
     this.poseAlice(b, dt, t, snap);
+    this.poseProblems(b, dt, t);
     this.poseTaha(b, dt, t, snap);
-    this.poseKnot(b, t);
-    this.poseLine(b, dt, t, snap);
-    this.poseThoughts(b, t);
+    this.poseThoughts(b, dt, t);
   }
 
   private poseCity(b: number, dt: number) {
-    const calm = CALM.map((k) => track(k, b));
+    SOLVE.forEach((k, i) => {
+      // Going back up the page puts everything back the way it was.
+      if (b < i + 5.5) this.pushed[i] = false;
+      this.touched[i] = this.pushed[i] ? Math.min(1, this.touched[i]! + dt / (i ? 3 : 1.7)) : 0;
+      const u = (this.reached[i] = Math.max(track(k, b), this.touched[i]!));
+      // From the second one on it takes a hand to get there first.
+      this.solving[i] = i ? smooth((u - 0.27) / 0.5) : smooth(u);
+    });
+    const calm = CALM.map((k, i) => (b > 5.5 && b < 10.5 ? Math.max(track(k, b), smooth(this.solving[i]! * 1.2 - 0.2)) : track(k, b)));
+    // The visitor's light wanders by itself until somebody takes it.
+    const lamp = uTouch.value as Vector3, out = b < 0.6 || b > POINTER_FROM ? 1 : 0, t = performance.now() / 1000;
+    lamp.x = damp(lamp.x, this.hasPointer ? (this.pointer.x + 1) / 2 : 0.66 + Math.sin(t * 0.31) * 0.24, 7, dt);
+    lamp.y = damp(lamp.y, this.hasPointer ? (1 - this.pointer.y) / 2 : 0.74 + Math.sin(t * 0.47 + 1) * 0.1, 7, dt);
+    lamp.z = damp(lamp.z, out && !this.o.still ? 1 : 0, 5, dt);
     (uCalm.value as Vector4).set(calm[0]!, calm[1]!, calm[2]!, calm[3]!);
     uEvening.value = track(EVENING, b);
     uRoll.value = ((uRoll.value as number) + dt * calm[0]! * 2.6) % 310;
@@ -417,53 +449,50 @@ export class World {
     // A phone that will not stop: two soft flashes, a pause, and again. Never faster than twice a second.
     const chaos = this.chaos, c = this.o.still ? 0.25 : t % 2.4;
     const flash = c < 1 ? Math.sin(c * Math.PI * 2) ** 2 : 0;
-    const dream = b >= SHOTS[1]!.from && b < SHOTS[2]!.from;
+    const dream = isDream(b);
     uFear.value = dream ? 1 : 0;
     this.uDread.value = dream ? ramp(b, 2.6, 3.4) * (0.35 + 0.65 * (this.o.still ? 0.5 : Math.sin(t * 5.2) ** 4)) : 0;
     this.uLids.value = track(LIDS, b);
+    this.uFlash.value = track(FLASH, b);
     if (dream) {
       const eye = this.camera.position;
       this.ember.color.set(b > 2.7 && t % 4.8 > 2.4 ? '#ff3a28' : '#5fa4ff');
       this.ember.position.set(eye.x + 1.5, eye.y + 1.6, eye.z - 3.5);
       this.ember.distance = 40; this.ember.decay = 1.1;
       this.ember.intensity = 2.5 + flash * 13 * (0.4 + chaos);
-    } else {
-      // The line lights the desk a little more with every problem it has joined up.
-      this.ember.color.set('#ff7a36');
-      this.ember.position.set(0.45, 0.95, -1.4);
-      this.ember.distance = 3.6; this.ember.decay = 1.7;
-      this.ember.intensity = 0.11 * this.solved * (1 - ramp(b, 10.4, 10.48));
-    }
-    const outside = 1 - ramp(b, 0.4, 0.75) + ramp(b, POINTER_FROM, POINTER_FROM + 0.1);
-    this.line.uPower.value = 1 + outside * 1.1;
-    this.knot.uPower.value = dream ? 0.75 + flash * 0.9 : 1;
+    } else this.ember.intensity = 0;
     this.room.lamp.intensity = n('lamp') * 1.5;
     this.room.lampGlow.emissive.set('#ff9a45').multiplyScalar(n('lamp') * 0.42);
     this.room.bedLamp.intensity = n('bed') * 1.1;
     this.room.bedLampGlow.emissive.set('#ff9a45').multiplyScalar(n('bed') * 0.55);
     this.room.uPhone.value = b < 1.45 ? ramp(b, 1.3, 1.36) * flash : 0;
-    this.room.setWindow(track(WINDOW_OPEN, b));
     this.room.uScreen.value = Math.min(n('screen'), 1.15);
-    this.room.uSteam.value = b > SHOTS[3]!.from && b < SHOTS[4]!.from ? 1 - 0.5 * ramp(b, 5.4, 6) : 0;
+    this.room.uSteam.value = atDesk(b) ? 0.8 * (1 - ramp(b, 8.6, 9.4)) : 0;
   }
 
   private poseCamera(b: number, dt: number, t: number) {
     let shot = 0;
     while (shot < SHOTS.length - 1 && b >= SHOTS[shot + 1]!.from) shot++;
     const c = glide(SHOTS[shot]!.keys, b, cam);
+    // Into the one lit window, and at the end out of it again. Where it is depends on the shape of the screen.
+    const into = shot === 0 || shot === SHOTS.length - 1 ? track(TO_WINDOW, b) : 0;
+    if (into > 0) {
+      const at = this.land.visitor.hit.getWorldPosition(this.a), k = into ** 1.6;
+      [at.x, at.y + 0.02, at.z + 0.72, at.x, at.y, at.z, 32].forEach((v, i) => { c[i] = lerp(c[i]!, v, i < 3 ? k : Math.min(1, k * 1.5)); });
+    }
     const cameraNow = this.camera, still = this.o.still;
     this.aim.x = damp(this.aim.x, this.hasPointer && !still ? this.pointer.x : 0, 3.2, dt);
     this.aim.y = damp(this.aim.y, this.hasPointer && !still ? this.pointer.y : 0, 3.2, dt);
-    const near = shot === 2 || shot === 3 ? 0.45 : 1;
+    const near = shot >= 3 && shot <= 4 ? 0.5 : 1;
     // Breath in bed, unease in the dream.
-    const chaos = this.chaos, breath = still ? 0 : Math.sin(t * (shot === 1 ? 2.6 : 1.1)) * (shot === 2 || shot === 0 || shot === 4 ? 0.006 : 0.003);
+    const chaos = this.chaos, breath = still ? 0 : Math.sin(t * (shot === 2 ? 2.6 : 1.1)) * (shot === 1 || shot === 3 || shot === 5 ? 0.006 : 0.003);
     const shake = still ? 0 : chaos * chaos * 0.1;
     cameraNow.position.set(c[0]! + this.aim.x * 0.09 * near + wobble(t * 5, 1) * shake, c[1]! + this.aim.y * 0.05 * near + wobble(t * 6, 2) * shake + breath, c[2]!);
     const aspect = cameraNow.aspect, tall = clamp((1.46 - aspect) / 0.12), narrow = clamp((1.15 - aspect) / 0.6);
     this.v.set(c[3]! + track(TALL_X, b) * narrow, c[4]!, c[5]!);
     if (narrow > 0) cameraNow.position.addScaledVector(this.w.copy(cameraNow.position).sub(this.v).normalize(), track(TALL_BACK, b) * narrow);
     cameraNow.lookAt(this.v);
-    if (shot === 1 && !still) cameraNow.rotateZ(wobble(t * 0.45, 3) * 0.05 + Math.sin(b * 5) * 0.09 * chaos);
+    if (shot === 2 && !still) cameraNow.rotateZ(wobble(t * 0.45, 3) * 0.05 + Math.sin(b * 5) * 0.09 * chaos);
 
     const base = Math.tan(((c[6]! / 2) * Math.PI) / 180);
     // On narrow screens open the lens until the same width of the scene stays in view.
@@ -471,7 +500,7 @@ export class World {
     cameraNow.fov = (Math.atan(half) * 360) / Math.PI;
     const inside = track(SHADE, b);
     const w = this.width, h = this.height;
-        const sx = -0.135 * inside * (1 - tall), sy = lerp(0, 0.17, tall) * lerp(0.35, 1, inside);
+        const sx = -(shot === 4 ? 0.165 : 0.135) * inside * (1 - tall), sy = lerp(0, 0.17, tall) * lerp(0.35, 1, inside);
     cameraNow.setViewOffset(w, h, sx * w, sy * h, w, h);
     cameraNow.updateMatrixWorld();
   }
@@ -479,171 +508,149 @@ export class World {
   private poseAlice(b: number, dt: number, t: number, snap: boolean) {
     const s = this.alice.state;
     let i = 0;
-    while (i < ALICE.length - 2 && ALICE[i + 1]!.at <= b) i++;
-    const p = ALICE[i]!, q = ALICE[i + 1]!, k = clamp((b - p.at) / (q.at - p.at));
-    const e = q.hop ? smooth(k) : k;
-    const gap = Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1], q.p[2] - p.p[2]);
-    this.v.set(lerp(p.p[0], q.p[0], e), lerp(p.p[1], q.p[1], e) + (q.hop ?? 0) * Math.sin(Math.PI * k), lerp(p.p[2], q.p[2], e));
-    const speed = snap ? 0 : Math.hypot(this.v.x - this.aliceAt.x, this.v.z - this.aliceAt.z) / Math.max(dt, 1e-3);
-    this.aliceAt.copy(this.v);
-    s.position.copy(this.v);
-    s.heading = lerp(p.h, q.h, smooth(k));
-    s.gait = q.hop ? 0 : damp(s.gait, clamp(speed / 0.5, 0, 1.6), 12, dt);
-    s.pose = gap > 0.02 ? 'stand' : k < 0.5 ? p.pose : q.pose;
-    s.sleep = lerp(p.sleep ?? 0, q.sleep ?? 0, k);
+    while (i < ALICE.length - 1 && ALICE[i + 1]!.at <= b) i++;
+    const cue = ALICE[i]!;
+    s.position.set(cue.p[0], cue.p[1], cue.p[2]);
+    s.heading = cue.h;
+    s.asleep = cue.asleep;
+    this.alice.uBright.value = atDesk(b) ? lerp(0.42, 0.8, ramp(b, 9.45, 9.8)) : 1;
 
     if (b > 4.2 && b < 4.5) this.petUntil = 0;
     const stroking = !this.o.still && ((this.hasPointer && this.overAlice()) || performance.now() < this.petUntil);
     this.petAmount = damp(this.petAmount, stroking ? 1 : 0, stroking ? 5 : 1.6, dt);
-    s.petted = this.petAmount;
+    // In bed nothing happens until the hand has really arrived.
+    const inBed = b > 3.9 && b < 4.38;
+    s.petted = this.petAmount * (inBed ? this.contact ** 3 : 1);
+    s.side = damp(s.side, stroking && this.hasPointer && this.overAlice() ? clamp((this.pointer.x - 0.32) * 5, -1, 1) : 0.25, 4, dt);
 
     this.ray.setFromCamera(this.pointer, this.camera);
     const depth = this.camera.position.distanceTo(s.position) * 0.72;
-    const watched = b > 9.4 && b < 10.5 ? this.w.set(2, 0.6, -30) : this.hasPointer && b > 4.5 ? this.ray.ray.at(depth, this.w) : this.camera.position;
-    s.look = watched;
-    if (snap) this.alice.settle();
+    // Awake on the sill she has the snow to look at.
+    if (atDesk(b)) s.look.set(4, 0.6, -14); else s.look.copy(this.hasPointer && b > 4.5 ? this.ray.ray.at(depth, this.w) : this.camera.position);
     this.alice.update(snap ? 10 : dt, t);
+    if (!atDesk(b)) this.contact = this.hand.update(this.camera, this.alice.cheek(this.a), stroking && inBed, s.side, snap ? 10 : dt, t);
   }
 
   private poseTaha(b: number, dt: number, t: number, snap: boolean) {
     const s = this.taha.state, still = this.o.still;
-    const typing = (o: number) => (still ? 0 : Math.max(0, Math.sin(t * 11 + o)) * 0.012 * (wobble(t * 0.7, o) > -0.2 ? 1 : 0));
-    s.left.set(-0.53, DESK.y + 0.055 + typing(0), -1.045);
-    s.right.set(-0.3, DESK.y + 0.055 + typing(2.1), -1.035);
+    // One key after the other, never quite in step, now and then a pause.
+    const stroke = (o: number) => { const n = t * 4.6 + o, f = n % 1, k = Math.floor(n); return still || wobble(k * 0.37, o) < -0.35 ? 0 : Math.sin(Math.min(f / 0.5, 1) * Math.PI); };
+    const reach = (o: number) => (still ? 0 : wobble(Math.floor(t * 2.3 + o) * 1.7, o) * 0.028);
+    s.tap[0] = stroke(0.3); s.tap[1] = stroke(5.8);
+    s.left.set(-0.52 + reach(1), DESK.y + 0.062 - s.tap[0] * 0.006, -1.03 + reach(7) * 0.4);
+    s.right.set(-0.32 + reach(4), DESK.y + 0.062 - s.tap[1] * 0.006, -1.02 + reach(9) * 0.4);
     s.lean = 0.12;
     s.heading = Math.PI;
     s.look.set(-0.6, 1.12, -1.6);
-    const mug = this.room.mug.position.set(COFFEE[0], COFFEE[1], COFFEE[2]);
+    s.quick = 7;
 
     // Work happens at the reader's pace: the faster they scroll, the busier the hands.
     this.typing = damp(this.typing, clamp(Math.abs(this.velocity) * 2.4, 0, 1), 5, dt);
-    if (!still) {
-      const key = (o: number) => Math.max(0, Math.sin(t * 19 + o)) * 0.02 * this.typing;
-      s.left.y += key(0.4); s.right.y += key(2.6);
+    // Whatever is being put right, he turns to look at it.
+    const i = clamp(Math.round(b) - 6, 0, 3), spot = SPOTS[i]!;
+    const look = pulse(b, i + 5.84, i + 6.36, 0.1) * 0.85;
+    if (look > 0) s.look.lerp(this.v.set(spot[0], spot[1] + 0.12, spot[2]), look);
+
+    // Coffee, now and then. A sip that has begun is always finished, and the mug is only ever where his hand is.
+    const sip = this.sip, may = b > 4.5 && b < 5.5 && !still;
+    if (snap) sip.p = -1;
+    if (sip.p >= 0) { sip.p += (dt / 5.4) * (may ? 1 : 2); if (sip.p >= 1) { sip.p = -1; sip.wait = 4.5; } }
+    else if (may && (sip.wait -= dt) <= 0) sip.p = 0;
+    else if (!may) sip.wait = 0.5;
+    const p = sip.p, up = p < 0 ? 0 : ramp(p, 0.23, 0.44) * (1 - ramp(p, 0.6, 0.8));
+    if (p >= 0) {
+      const mine = ramp(p, 0, 0.15) * (1 - ramp(p, 0.87, 1)), around = Math.sin(ramp(p, 0, 0.15) * Math.PI) + Math.sin(ramp(p, 0.87, 1) * Math.PI);
+      // His fingers go to the handle, coming round the outside of the mug; the wrist is wherever that puts it.
+      this.v.set(COFFEE[0], COFFEE[1], COFFEE[2]).lerp(LIPS, up).add(HANDLE);
+      this.v.x += around * 0.075; this.v.y += around * 0.04 + Math.sin(up * Math.PI) * 0.03;
+      this.v.sub(this.taha.fingers(this.w)).add(this.taha.wrist(this.w));
+      s.right.lerp(this.v, mine);
+      s.tap[1] *= 1 - mine;
+      s.quick = 15;
+      s.look.lerp(this.w.set(-0.4, 2.2, -5), ramp(p, 0.4, 0.49) * (1 - ramp(p, 0.54, 0.62)) * 0.8);
     }
-    // A sip of coffee before anything else.
-    const morning = pulse(b, 4.5, 5.3, 0.14);
-    if (morning > 0.01) {
-      const c = still ? 0 : (t % 8) / 8, sip = pulse(c, 0.3, 0.55, 0.16) * morning;
-      const rest = this.v.set(COFFEE[0] - 0.05, COFFEE[1] + 0.08, COFFEE[2] + 0.03);
-      s.right.lerp(rest, morning * 0.98);
-      const lips = this.w.set(-0.31, 1.2, -0.83);
-      s.right.lerp(lips, sip);
-      s.look.lerp(this.v.set(0.35, 0.9, -1.55), morning * (1 - sip * 0.5));
-      mug.set(lerp(COFFEE[0], lips.x + 0.04, sip), lerp(COFFEE[1], lips.y - 0.09, sip), lerp(COFFEE[2], lips.z - 0.03, sip));
-    }
-    this.room.steam.position.set(mug.x, mug.y + 0.25, mug.z);
-    // One problem at a time in front of him: he fetches it, works on it with both hands, and puts it back in its place.
-    // Once it can manage by itself he lets go, and goes back to the keys.
-    HELD.forEach((keys, i) => {
-      const held = track(keys, b) * (1 - ramp(b, i + 6 + LET_GO[i]!, i + 6.12 + LET_GO[i]!));
-      if (held <= 0) return;
-      const o = this.problems.all[i]!.group.position, busy = still ? 0 : 0.35 + this.typing * 0.65;
-      s.look.lerp(this.v.set(o.x, o.y + 0.1, o.z), held);
-      s.lean = lerp(s.lean, 0.2, held);
-      s.right.lerp(this.v.set(o.x + 0.13 + Math.sin(t * 1.7 + i) * 0.035 * busy, o.y + 0.12 + Math.sin(t * 2.3) * 0.03 * busy, o.z + 0.1), held);
-      if (i > 1) s.left.lerp(this.v.set(o.x - 0.15 + Math.sin(t * 1.4 + i) * 0.03 * busy, o.y + 0.1 + Math.cos(t * 1.9) * 0.03 * busy, o.z + 0.1), held);
-    });
-    const proud = pulse(b, 9.75, 10.5, 0.2);
-    if (proud > 0) s.look.lerp(this.v.set(1.2, 1.3, -8), proud);
-    const chair = this.room.chair, empty = b >= SHOTS[4]!.from || b < SHOTS[3]!.from;
+    const chair = this.room.chair, empty = !atDesk(b);
     chair.position.set(empty ? CHAIR.x : SEAT[0], 0, empty ? CHAIR.z : SEAT[2]);
     chair.rotation.y = empty ? CHAIR.turn : Math.PI;
     if (snap) this.taha.settle();
     this.taha.update(snap ? 10 : dt, t);
+
+    const mug = this.room.mug, held = p < 0 ? 0 : ramp(p, 0.18, 0.22) * (1 - ramp(p, 0.83, 0.87));
+    mug.position.set(COFFEE[0], COFFEE[1], COFFEE[2]);
+    if (held > 0) mug.position.lerp(this.taha.fingers(this.v).sub(HANDLE), held);
+    mug.rotation.x = p < 0 ? 0 : ramp(p, 0.42, 0.49) * (1 - ramp(p, 0.54, 0.61)) * 0.5;
+    this.room.steam.position.set(mug.position.x, mug.position.y + 0.1, mug.position.z);
+    this.room.steam.rotation.y = Math.atan2(this.camera.position.x - mug.position.x, this.camera.position.z - mug.position.z);
   }
 
   /** Giants in his head, small things on his desk: the same four objects, somewhere else. */
-  private poseProblems(b: number, t: number) {
+  private poseProblems(b: number, dt: number, t: number) {
     if (!this.problems.group.visible) return;
-    const dream = b < SHOTS[2]!.from, lean = track(LEAN, b);
+    const dream = isDream(b), lean = track(LEAN, b), over = dream ? -1 : this.overProblem();
     this.problems.all.forEach(({ group }, i) => {
-      const [from, to, k]: [Stand, Stand, number] = dream ? [...GIANTS[i]!, smooth(clamp(lean * 1.3 - i * 0.08))] : [ROW[i]!, BENCH, track(HELD[i]!, b)];
+      const [from, to]: [Stand, Stand] = dream ? GIANTS[i]! : [SPOTS[i]!, SPOTS[i]!], k = smooth(clamp(lean * 1.3 - i * 0.08));
       const at = (c: number) => lerp(from[c]!, to[c]!, k);
-      group.position.set(at(0), at(1), at(2));
-      // Lifted over the ones standing next to it.
-      if (!dream) group.position.y += Math.sin(k * Math.PI) * 0.07;
-      group.rotation.set(at(3), at(4), at(5));
+      // The one being looked at turns a little with the pointer and answers when it is touched.
+      const mine = dream ? 0 : clamp(1 - Math.abs(b - i - 6) * 2.2), lift = (this.lifted[i] = damp(this.lifted[i]!, over === i && this.solving[i]! < 0.5 ? 1 : 0, 9, dt));
+      group.position.set(at(0), at(1) + lift * 0.012, at(2));
+      group.rotation.set(at(3), at(4) + this.aim.x * 0.45 * mine, at(5));
       if (dream && !this.o.still) { group.rotation.z += wobble(t * 0.7, i) * 0.035 * (1 + lean); group.position.y += wobble(t * 0.5, i + 3) * 0.16; }
-      group.scale.setScalar(at(6));
+      group.scale.setScalar(at(6) * (1 + lift * 0.035));
     });
-    this.problems.update(dream ? NOTHING : SOLVE.map((k) => track(k, b)), this.o.still ? 0.7 : t);
+    // His hand, for the three he has to reach in for.
+    const mine = Math.round(b) - 6, u = this.reached[mine] ?? 0;
+    if (!dream && mine > 0 && mine < 4 && u > 0 && u < 1 && Math.abs(b - mine - 6) < 0.46) {
+      const model = this.problems.all[mine]!.group;
+      model.updateMatrixWorld(true);
+      this.hand.work(mine, u, this.camera, (x, y, z, out) => model.localToWorld(out.set(x, y, z)));
+    } else if (atDesk(b)) this.hand.group.visible = false;
+    this.problems.update(dream ? NOTHING : this.solving, dream ? NOTHING : this.reached, this.o.still ? 0.7 : t);
   }
 
-  private poseThoughts(b: number, t: number) {
-    const dream = b >= SHOTS[1]!.from && b < SHOTS[2]!.from, lean = track(LEAN, b), eye = this.camera.position;
-    this.thoughts.forEach(({ mesh, home, over, big, seed, uSeen }, i) => {
-      mesh.visible = dream;
-      if (!dream) return;
-      const drift = this.o.still ? 0 : 1, fear = this.chaos ** 3 * drift;
+  private poseThoughts(b: number, dt: number, t: number) {
+    const dream = isDream(b), lean = track(LEAN, b), eye = this.camera.position, tan = Math.tan((this.camera.fov * Math.PI) / 360);
+    this.thoughts.forEach((w, i) => {
+      const { mesh, home, over, big, seed, uSeen, off } = w;
+      if (!dream) w.born = 0;
+      mesh.visible = dream && (!w.spare || w.born > 0);
+      if (!mesh.visible) { off.set(0, 0); return; }
+      const drift = this.o.still ? 0 : 1;
+      if (big) {
+        // The four that come back in the morning each keep a line of their own, so they can be read.
+        const [x, y] = LINES[i]!;
+        over.set(x * 11 * tan, y * 11 * tan, -11).applyQuaternion(this.camera.quaternion).add(eye);
+      }
       mesh.position.lerpVectors(home, over, smooth(clamp(lean * 1.5 - (i % 5) * 0.1)));
-      mesh.position.x += wobble(t * 0.35, seed) * 0.4 * drift + Math.sin(t * 31 + seed) * 0.02 * fear;
-      mesh.position.y += wobble(t * 0.3, seed + 4) * 0.3 * drift + Math.cos(t * 27 + seed) * 0.02 * fear;
-      mesh.quaternion.copy(this.camera.quaternion);
+      mesh.position.x += wobble(t * 0.35, seed) * 0.4 * drift;
+      mesh.position.y += wobble(t * 0.3, seed + 4) * 0.3 * drift;
       const far = mesh.position.distanceTo(eye);
-      uSeen.value = clamp((far - 1.6) / 1.4) * clamp((big ? 30 : 21) - far, 0, 6) / 6 * ramp(b, big ? 1.55 : 1.6 + (i % 7) * 0.12, big ? 1.8 : 1.9 + (i % 7) * 0.12) * (big ? 1 : 0.55 + 0.4 * lean);
+      // They give way to the pointer, and come back as soon as it has passed.
+      if (this.hasPointer && drift) {
+        this.v.copy(mesh.position).project(this.camera);
+        const dx = (this.v.x - this.pointer.x) * this.camera.aspect, dy = this.v.y - this.pointer.y, d = Math.hypot(dx, dy) || 1, push = clamp(1 - d / 0.5) ** 2 * far * tan * 0.75;
+        off.x = damp(off.x, (dx / d) * push, 6, dt); off.y = damp(off.y, (dy / d) * push, 6, dt);
+      } else { off.x = damp(off.x, 0, 3, dt); off.y = damp(off.y, 0, 3, dt); }
+      mesh.position.add(this.v.set(off.x, off.y, 0).applyQuaternion(this.camera.quaternion));
+      mesh.quaternion.copy(this.camera.quaternion);
+      // Never across the text on the left.
+      const half = (mesh.geometry as PlaneGeometry).parameters.width / 2 / (far * tan * this.camera.aspect), left = this.v.copy(mesh.position).project(this.camera).x - half;
+      const clear = this.camera.aspect < 1.2 ? 1 : ramp(left, -0.36, -0.22);
+      const shown = w.spare ? clamp((performance.now() - w.born) / 350) : ramp(b, big ? 1.55 : 1.6 + (i % 7) * 0.12, big ? 1.8 : 1.9 + (i % 7) * 0.12);
+      if (w.spare) mesh.scale.setScalar(0.4 + 0.6 * smooth(shown));
+      uSeen.value = clamp((far - 1.6) / 1.4) * clamp((big ? 30 : 21) - far, 0, 6) / 6 * shown * clear * (big ? 1 : 0.5 + 0.2 * lean);
     });
   }
-
-  private poseKnot(b: number, t: number) {
-    if (!this.knot.mesh.visible) return;
-    const th = this.knot;
-    let i = 0;
-    while (i < STRANDS.length - 1 && STRANDS[i + 1]!.at - STRANDS[i + 1]!.over <= b) i++;
-    const now = STRANDS[i]!, k = i === 0 ? 1 : clamp((b - now.at + now.over) / now.over);
-    th.blend(this.shapes[Math.max(i - 1, 0)]!, this.shapes[i]!, k);
-    th.radius = i < 2 ? 0.011 : 0.0042;
-    th.head = track(DRAWN, b);
-    this.ray.setFromCamera(this.pointer, this.camera);
-    if (!this.o.still && i < 2) th.stir(t, 0.8, this.ray.ray, 0);
-    th.update(this.camera.position);
-  }
-
-  private poseLine(b: number, dt: number, t: number, snap: boolean) {
-    const th = this.line;
-    if (!th.mesh.visible) { this.tipReady = false; return; }
-    // At the end the loose end reaches for the visitor's pointer.
-    const hand = b < POINTER_FROM ? 0 : ramp(b, POINTER_FROM, 11.85);
-    if (hand <= 0) {
-      th.points.set(this.outdoors!);
-      this.intro = Math.min(1, this.intro + dt / 2.6);
-      th.head = lerp(smooth(this.intro), 1, ramp(b, 0.2, 0.7));
-    } else {
-      this.held = damp(this.held, this.hasPointer && !this.yours ? 1 : 0, 3, dt);
-      const hit = this.land.visitor.hit;
-      // Nobody holding it: it waits just beside the dark window. Lit: it is plugged in.
-      const home = hit.getWorldPosition(this.a).add(this.w.set(this.yours ? 0 : -0.42, this.yours ? -0.12 : -0.3, 0.25));
-      const goal = this.v.set(this.pointer.x, this.pointer.y, 0.5).unproject(this.camera).sub(this.camera.position).normalize().multiplyScalar(1.5).add(this.camera.position);
-      goal.lerpVectors(home, goal, this.held);
-      if (!this.tipReady || snap) { this.tip.copy(goal); this.tipReady = true; }
-      this.tip.x = damp(this.tip.x, goal.x, 5, dt); this.tip.y = damp(this.tip.y, goal.y, 5, dt); this.tip.z = damp(this.tip.z, goal.z, 5, dt);
-      const [sx, sy, sd] = onScreen(this.tip);
-      // While the camera is still passing the window the pointer can fall behind the opening viewpoint; keep the end in view.
-      const x = clamp(sx, -1.7, 1.7), y = clamp(sy, -0.95, 0.95), d = Math.max(sd, 1.5);
-      const q = frame.squeeze, g = this.held;
-      const way = ([x0, y0, d0]: P3, [x1, y1, d1]: P3): P3 => [lerp(x0, x1, g), lerp(y0, y1, g), lerp(d0, d1, g)];
-      this.endShape = sample(th.count, valley([
-        way([0.62 * q, 0.02, 10], [0.7, 0, 7.4]), way([lerp(0.6 * q, x, 0.3), lerp(-0.3, y, 0.3), d - 0.5], [lerp(0.76, x + 0.3, 0.7), lerp(-0.08, y + 0.04, 0.7), 4.8]),
-        way([lerp(0.6 * q, x, 0.62), y - 0.16, d - 0.4], [x + 0.36, y - 0.2, 3.1]), way([x - 0.02, y - 0.2, d - 0.25], [x + 0.19, y - 0.34, 2.25]),
-        way([x + 0.05, y - 0.09, d - 0.1], [x + 0.03, y - 0.2, d + 0.22]), [x, y, d],
-      ]), this.endShape);
-      th.points.set(this.endShape);
-      th.head = hand;
-    }
-    this.ray.setFromCamera(this.pointer, this.camera);
-    if (!this.o.still) th.stir(t, 0.35 + this.wind * 0.5, this.ray.ray, 0);
-    th.update(this.camera.position);
-  }
-
-  private endShape: Shape | undefined;
-  private outdoors: Shape | undefined;
-  private held = 0;
 
   /** Strokes Alice for a moment, for people who press the button instead of finding her. */
-  pet() { this.petUntil = performance.now() + 2200; }
+  pet() { this.petUntil = performance.now() + 5200; }
   private petUntil = 0;
 }
 
-const cam: number[] = [], NOTHING = [0, 0, 0, 0], LET_GO = [0.02, -0.14, 0.16, -0.06];
+const cam: number[] = [], NOTHING = [0, 0, 0, 0];
+const isDream = (b: number) => b >= SHOTS[2]!.from && b < SHOTS[3]!.from, atDesk = (b: number) => b >= SHOTS[4]!.from && b < SHOTS[5]!.from;
+/** Where the four big thoughts hang at the end, in half-screen heights from the middle of the picture. */
+const LINES = [[-0.3, 0.76], [0.3, 0.5], [-0.28, 0.24], [0.25, -0.02]] as const;
+/** The mug at his mouth, and his hand on its handle. */
+const LIPS = new Vector3(-0.355, 1.098, -0.845), HANDLE = new Vector3(0.066, 0.056, 0.004);
 const tmpColor = new Color();
 const TEAL = new Color('#4fa7a2');
