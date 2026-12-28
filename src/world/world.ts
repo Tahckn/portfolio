@@ -646,7 +646,9 @@ export class World {
         group.scale.setScalar(at(6) * (1 + lift * 0.035) * (0.86 + 0.14 * down));
       });
       const s = (a: Act) => this.solving[ACTS.indexOf(a)]!;
-      this.problems.update(dream ? NOTHING : [s('ship'), s('rules'), s('board')], dream ? 0 : u('records'), this.o.still ? 0.7 : t);
+      // Only what is being talked about keeps moving; at the very end all of it does.
+      const near = this.problems.all.map((_, i) => Math.max(ramp(b, 13.6, 13.8), ...ACTS.map((a, n) => (MODEL[a] === i ? ramp(0.56 - Math.abs(b - ACT_AT[n]!), 0, 0.1) : 0))));
+      this.problems.update(dream ? NOTHING : [s('ship'), s('rules'), s('board')], dream ? 0 : u('records'), this.o.still ? 0.7 : t, near);
     }
     this.poseHands(b);
   }
@@ -682,7 +684,7 @@ export class World {
     if (!model) return;
     const { group } = this.problems.all[model]!;
     group.updateMatrixWorld(true);
-    if (act === 'rules') { group.localToWorld(at.set(0.235 + (1 - Math.sin(k * Math.PI)) * 0.02, lerp(0.14, 0.72, k), 0.12)); hand.work(near, camera, at, [-0.1, -0.06, -0.99], [-1, 0.02, 0.06]); }
+    if (act === 'rules') { group.localToWorld(at.set(0.255 + (1 - Math.sin(k * Math.PI)) * 0.02, lerp(0.14, 0.74, k), 0.14)); hand.work(near, camera, at, [-0.1, -0.06, -0.99], [-1, 0.02, 0.06]); }
     // The board, by its top edge, from lying on its back until it stands.
     else { const a = (1 - smooth(clamp(this.solving[n]! / 0.62))) * 1.5; group.localToWorld(at.set(0.27, 0.05 + Math.cos(a) * 0.66, -0.36 - Math.sin(a) * 0.66)); hand.work(near, camera, at, [-0.12, -0.42, -0.9], [-0.1, -0.9, 0.42]); }
   }

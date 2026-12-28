@@ -30,12 +30,12 @@ Sitenin hikâyesi. Metinlerin güncel hali `src/content/tr.ts` ve `en.ts` içind
 | 4 | Kapı, 2025 | Dört kilitli eski kapının yerine yenisi geliyor, eskisi masaya düşüyor. |
 | 5 | Alt taraf | Alice uyurken üç eski blok küçük parçalara dönüyor, biri kalıyor. |
 | 6 | Gemi | Tek gişede bekleyen tırlar beş gişeden gemiye giriyor. |
-| 7 | Ortak kural | Eğri kulenin katları hizalanıyor. |
-| 8 | Takılan iş | Evraklar altı masa arasında uçuşuyor, telefon çalıyor. |
+| 7 | Ortak akış | Her biri başka yöne dönük katlar hizalanıyor ve adımlara dönüşüyor: ask, plan, build, verify, document, close, test. Bir iş kartı katları tek tek tırmanıyor. |
+| 8 | Telefonla ilerleyen operasyon | Evraklar altı masa arasında uçuşuyor, telefon çalıyor. Arayan Taha değil, departmanlar; alışılmış düzenin maliyeti görünmüyor. |
 | 9-10 | Rüya | Şehir baş aşağı, aynı nesneler dev gibi üstüne eğiliyor. |
 | 11 | Alice | Sessizlik, mırıltı, açılan gözler. Ziyaretçi onu sevebiliyor. |
 | 12 | Kayıtlar | Bekleyen günler birikiyor, “evrak bekliyor” kartlarının çoğu “araç bekliyor”a dönüyor. |
-| 13 | Ekran | O günler panoya diziliyor, iş hangi masadaysa orada ışık yanıyor. |
+| 13 | Bilgi alışverişi sistemde | O günler panoya diziliyor, iş hangi masadaysa orada ışık yanıyor. |
 | 14 | Hepsi | Akşam: levha, üstündeki işler ve kara bakan Alice. |
 | 15 | Sizin işiniz | Şafak. Ziyaretçi işini neyin zorlaştırdığını kâğıda yazıyor, kâğıt ışıklı pencereye uçuyor. E-posta taslağı bu cümleyle açılıyor; göndermek ona kalıyor. |
 

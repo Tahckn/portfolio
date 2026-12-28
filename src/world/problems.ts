@@ -1,7 +1,7 @@
 import {
   BoxGeometry, BufferAttribute, CanvasTexture, CylinderGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type BufferGeometry,
 } from 'three/webgpu';
-import { attribute, cos, float, fract, hash, mix, normalLocal, positionGeometry, sin, step, texture, time, transformNormalToView, uniform, uv, varying, vec3 } from 'three/tsl';
+import { attribute, cos, float, fract, hash, mix, normalLocal, positionGeometry, sin, step, texture, time, transformNormalToView, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { smoothstep } from './ease';
 import { rim, type Node } from './felt';
@@ -34,6 +34,7 @@ function many(src: BufferGeometry, count: number, attrs: Record<string, [Float32
   g.index = src.index;
   g.setAttribute('position', src.attributes.position as BufferAttribute);
   g.setAttribute('normal', src.attributes.normal as BufferAttribute);
+  if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv as BufferAttribute);
   for (const k in attrs) g.setAttribute(k, new InstancedBufferAttribute(attrs[k]![0], attrs[k]![1]));
   g.instanceCount = count;
   return g;
@@ -48,7 +49,7 @@ const solid = (g: BufferGeometry, m: MeshStandardNodeMaterial, parent: Group, x 
 const instanced = (g: BufferGeometry, m: MeshStandardNodeMaterial, parent: Group) => { const o = solid(g, m, parent); o.frustumCulled = false; return o; };
 const plate = (parent: Group, w = 1, d = 0.8) => solid(new BoxGeometry(w, 0.03, d), matter(vec3(0.035, 0.05, 0.058)), parent, 0, 0.015, 0);
 
-export interface Problem { group: Group; hit?: Mesh; solve: ReturnType<typeof uniform>; /** `s` is how solved it is, `c` how far it has been looked into. */ pose?(s: number, t: number, c: number): void }
+export interface Problem { group: Group; hit?: Mesh; solve: ReturnType<typeof uniform>; /** `s` is how solved it is, `c` how far it has been looked into, `near` whether it is what is being talked about. */ pose?(s: number, t: number, c: number, near: number): void }
 
 /** Every lorry waits in one line for the one gate to the ship; then there are five, and nobody waits. */
 function queue(): Problem {
@@ -251,30 +252,75 @@ function relay(papers: string, vehicle: string): Problem {
   };
 }
 
-const FLOORS = 13;
-/** Every floor turned its own way; then a line of light runs up beside them and they swing round to meet it. */
+/** The steps a piece of work goes through, from the ground up: the names they are called by. */
+const STEPS = ['ask', 'plan', 'build', 'verify', 'document', 'close', 'test'];
+const STOREY = 0.108, FRONT = 0.42;
+/**
+ * Every floor turned its own way; then a line of light runs up beside them and they swing round to meet it. Each floor
+ * turns out to be a step, and a card climbs past them, one after the other, the way a piece of work does.
+ */
 function tower(): Problem {
-  const group = new Group(), solve = uniform(0), s: Node = solve;
+  const group = new Group(), solve = uniform(0), at = uniform(-1), s: Node = solve, n = STEPS.length;
   plate(group, 0.8, 0.8);
-  const level = new Float32Array(FLOORS);
-  for (let i = 0; i < FLOORS; i++) level[i] = i;
-  const g = many(new BoxGeometry(0.36, 0.05, 0.36), FLOORS, { level: [level, 1] });
+  const c = document.createElement('canvas'), pen = c.getContext('2d')!;
+  c.width = 512; c.height = 128 * n;
+  pen.fillStyle = '#000'; pen.fillRect(0, 0, c.width, c.height);
+  pen.fillStyle = '#fff'; pen.font = '700 104px "Handjet Variable", sans-serif'; pen.textBaseline = 'middle'; pen.textAlign = 'left';
+  STEPS.forEach((step, k) => pen.fillText(step, 44, (n - 1 - k) * 128 + 68));
+  const sheet = new CanvasTexture(c); sheet.anisotropy = 8;
+
+  const level = new Float32Array(n);
+  for (let k = 0; k < n; k++) level[k] = k;
+  const g = many(new BoxGeometry(FRONT, STOREY - 0.014, FRONT), n, { level: [level, 1] });
   const i: Node = attribute('level', 'float');
-  const go = smoothstep(i.mul(0.042).add(0.06), i.mul(0.042).add(0.42), s);
-  const turn = sin(i.mul(2.3)).mul(0.85).add(sin(time.mul(0.8).add(i.mul(1.3))).mul(0.07)).mul(go.oneMinus());
+  const go = smoothstep(i.mul(0.085).add(0.05), i.mul(0.085).add(0.42), s);
+  const turn = sin(i.mul(2.3).add(0.6)).mul(0.85).add(sin(time.mul(0.8).add(i.mul(1.3))).mul(0.07)).mul(go.oneMinus());
   const slip = vec3(sin(i.mul(1.7)).mul(0.1), 0, cos(i.mul(2.9)).mul(0.09)).mul(go.oneMinus());
-  const calm: Node = varying(go), n: Node = varying(i);
-  const p: Node = positionGeometry, pane = step(0.25, fract(p.x.add(p.z).mul(19))).mul(step(p.y.abs(), 0.013)).mul(step(normalLocal.y.abs(), 0.5));
-  const lit = step(0.4, hash(p.x.add(p.z).mul(19).floor().add(n.mul(31)).add(300)));
-  const m = matter(mix(vec3(0.2, 0.24, 0.27), vec3(0.34, 0.3, 0.26), calm), mix(vec3(0.3, 0.55, 0.9).mul(sin(time.mul(7).add(n.mul(9))).mul(0.4).add(0.6)), WARM.mul(0.8), calm).mul(pane).mul(lit));
-  m.positionNode = spinY(p, turn).add(slip).add(vec3(0, i.mul(0.058).add(0.058), 0));
+  const calm: Node = varying(go), floor: Node = varying(i), now: Node = varying(i.sub(at).abs().lessThan(0.5).select(1, 0));
+  const p: Node = positionGeometry, u: Node = uv(), front = step(0.5, normalLocal.z), side = step(normalLocal.y.abs(), 0.5).mul(front.oneMinus());
+  const pane = step(0.25, fract(p.x.add(p.z).mul(16))).mul(step(p.y.abs(), 0.017)).mul(step(0.4, hash(p.x.add(p.z).mul(16).floor().add(floor.mul(31)).add(300))));
+  // The name is only there once the floor has found its place.
+  const word = texture(sheet, vec2(u.x, floor.add(u.y).div(n))).r.mul(front).mul(smoothstep(float(0.7), float(1), calm));
+  const inset = step(u.x.sub(0.5).abs(), 0.478).mul(step(u.y.sub(0.5).abs(), 0.4)).mul(front);
+  const wall = mix(vec3(0.2, 0.24, 0.27), vec3(0.36, 0.32, 0.27), calm), plaque = mix(vec3(0.03, 0.05, 0.055), (uAccent as Node).mul(0.85), now);
+  const windows = mix(vec3(0.3, 0.55, 0.9).mul(sin(time.mul(7).add(floor.mul(9))).mul(0.4).add(0.6)), WARM.mul(0.7), calm).mul(pane);
+  const m = matter(
+    mix(mix(wall, plaque, inset.mul(calm)), mix(vec3(0.8, 0.76, 0.68), vec3(0.06, 0.02, 0.01), now), word),
+    windows.mul(side.add(front.mul(calm.oneMinus()))).add((uAccent as Node).mul(now).mul(inset).mul(word.oneMinus()).mul(0.5)).add(vec3(0.9, 0.84, 0.72).mul(word).mul(now.oneMinus()).mul(0.55)),
+  );
+  m.positionNode = spinY(p, turn).add(slip).add(vec3(0, i.mul(STOREY).add(STOREY / 2 + 0.03), 0));
   m.normalNode = transformNormalToView(spinY(normalLocal, turn));
   instanced(g, m, group);
+
   const beam = new MeshStandardNodeMaterial({ color: '#000' });
   beam.emissiveNode = (uAccent as Node).mul(2.6);
-  const rule = solid(new CylinderGeometry(0.005, 0.005, 1, 8).translate(0, 0.5, 0), beam, group, 0.2, 0.03, 0.2);
+  const rule = solid(new CylinderGeometry(0.005, 0.005, 1, 8).translate(0, 0.5, 0), beam, group, 0.225, 0.03, 0.225);
   rule.castShadow = false;
-  return { group, solve, pose(v) { const k = smooth(clamp(v * 2.4)), gone = smooth(clamp(v * 5 - 4)); rule.scale.y = Math.max(k * 0.83, 0.001); rule.scale.x = rule.scale.z = 1 - gone; rule.visible = k > 0.01 && gone < 0.99; } };
+
+  // The card from the project board: it moves on by itself as the work does.
+  const card = new Group(), paper = matter(vec3(0.78, 0.76, 0.72), vec3(1, 0.95, 0.86).mul(0.22)), line = matter(vec3(0.2, 0.15, 0.1)), dot = new MeshStandardNodeMaterial({ color: '#000' });
+  dot.emissiveNode = (uAccent as Node).mul(1.6);
+  solid(new BoxGeometry(0.17, 0.1, 0.008), paper, card);
+  solid(new BoxGeometry(0.075, 0.009, 0.003), line, card, 0.018, 0.018, 0.005);
+  solid(new BoxGeometry(0.092, 0.009, 0.003), line, card, 0.0095, -0.004, 0.005);
+  solid(new BoxGeometry(0.05, 0.009, 0.003), line, card, -0.0115, -0.026, 0.005);
+  solid(new BoxGeometry(0.016, 0.016, 0.004), dot, card, -0.052, 0.018, 0.005);
+  group.add(card);
+  return {
+    group, solve,
+    pose(v, t, _c, near) {
+      const k = smooth(clamp(v * 2.4)), gone = smooth(clamp(v * 5 - 4));
+      rule.scale.y = Math.max(k * STOREY * n, 0.001); rule.scale.x = rule.scale.z = 1 - gone; rule.visible = k > 0.01 && gone < 0.99;
+      // A breath on every step, a short hop to the next, and a pause before the next piece of work comes in.
+      const live = smooth(clamp(v * 6 - 5)) * near, beat = (t / 0.95) % (n + 1.2), on = Math.min(Math.floor(beat), n - 1), hop = on < n - 1 ? smooth(clamp((beat - on - 0.6) / 0.4)) : 0;
+      const shown = live * smooth(clamp(beat / 0.25)) * (1 - smooth(clamp((beat - n) / 0.35)));
+      at.value = live > 0.5 && beat < n + 0.2 ? (hop > 0.5 ? on + 1 : on) : -1;
+      card.visible = shown > 0.01;
+      card.scale.setScalar(Math.max(shown, 0.001));
+      card.position.set(FRONT / 2 + 0.095, 0.03 + STOREY * (on + hop + 0.5), FRONT / 2 - 0.02 + Math.sin(hop * Math.PI) * 0.03);
+      card.rotation.set(0, -0.12, Math.sin(t * 1.3) * 0.03);
+    },
+  };
 }
 
 /** What stands on the slab, in the order it is put there. */
@@ -291,7 +337,7 @@ export class Problems {
       this.group.add(p.group);
     }
   }
-  update(solved: number[], counted: number, t: number) {
-    this.all.forEach((p, i) => { p.solve.value = solved[i]!; p.pose?.(solved[i]!, t, counted); });
+  update(solved: number[], counted: number, t: number, near: number[]) {
+    this.all.forEach((p, i) => { p.solve.value = solved[i]!; p.pose?.(solved[i]!, t, counted, near[i]!); });
   }
 }
