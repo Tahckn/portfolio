@@ -2,6 +2,9 @@
 @import '@fontsource-variable/hanken-grotesk/index.css';
 
 @view-transition { navigation: auto; }
+/* The one colour the visitor can choose. Registered, so that it can change slowly. */
+@property --thread { syntax: '<color>'; inherits: true; initial-value: #ff6a2b; }
+@property --thread-lit { syntax: '<color>'; inherits: true; initial-value: #ff8a4d; }
 :root {
   --night: #04080a;
   --paper: #f2ebdd;
@@ -13,7 +16,10 @@
   --edge: clamp(1.25rem, 4.2vw, 4rem);
   --fg: var(--paper);
   color-scheme: dark;
+  transition: --thread 0.9s, --thread-lit 0.9s;
 }
+/* Before the parts are made, nothing has a colour. */
+:root[data-plain] { --thread: #b4b6b0 !important; --thread-lit: #c9cbc5 !important; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--night); -webkit-text-size-adjust: 100%; scrollbar-width: thin; scrollbar-color: var(--thread) transparent; }
@@ -47,26 +53,29 @@ a { color: inherit; }
 .shade, .mist { position: fixed; inset: 0; opacity: 0; pointer-events: none; will-change: opacity; }
 /* The dark gathers behind the words: from the corner outdoors, from the left wall indoors. */
 .mist { background: radial-gradient(74% 105% at 0% 100%, rgb(3 8 11 / 0.94) 0%, rgb(3 8 11 / 0.8) 40%, transparent 78%); }
-.shade { background: linear-gradient(180deg, rgb(3 9 12 / 0.78) 0%, transparent 15%), linear-gradient(90deg, rgb(3 9 12 / 0.93) 0%, rgb(3 9 12 / 0.8) 20%, rgb(3 9 12 / 0.34) 36%, transparent 50%); }
+.shade { background: linear-gradient(180deg, rgb(3 9 12 / 0.78) 0%, transparent 15%), linear-gradient(90deg, rgb(3 9 12 / 0.95) 0%, rgb(3 9 12 / 0.88) 22%, rgb(3 9 12 / 0.56) 34%, transparent 51%); }
 
 /* Without JavaScript or a 3D context the story reads as an ordinary page. */
 .chapter { padding: 4rem var(--edge); }
 .panel { max-width: 27.5rem; }
 .js:not(.plain) .chapter { padding: 0; height: 130lvh; }
 .js:not(.plain) #hero, .js:not(.plain) #end { height: 100lvh; }
-.js:not(.plain) .is-case { height: 145lvh; }
-.js:not(.plain) #mind { height: 220lvh; }
-.js:not(.plain) :is(#crush, #purr) { height: 170lvh; }
-.js:not(.plain) #doors { height: 120lvh; }
-.js:not(.plain) #system { height: 150lvh; }
-.js:not(.plain) .is-case .panel { width: min(22.5rem, 27vw); }
-.is-case h2 { font-size: clamp(1.9rem, 2.75vw, 2.9rem); line-height: 1; }
+.js:not(.plain) .is-act { height: 150lvh; }
+.js:not(.plain) :is(#gate, #kit) { height: 135lvh; }
+.js:not(.plain) :is(#under, #records, #board) { height: 175lvh; }
+.js:not(.plain) #stuck { height: 200lvh; }
+.js:not(.plain) #dream { height: 210lvh; }
+.js:not(.plain) #crush { height: 160lvh; }
+.js:not(.plain) #purr { height: 190lvh; }
+.js:not(.plain) #whole { height: 150lvh; }
+.js:not(.plain) .is-act .panel { width: min(22.5rem, 27vw); }
+.is-act h2 { font-size: clamp(1.9rem, 2.75vw, 2.9rem); line-height: 1; }
 .js:not(.plain) #story { position: relative; z-index: 2; pointer-events: none; }
 .js:not(.plain) .panel { position: fixed; left: var(--edge); top: 50%; translate: 0 -50%; width: min(27.5rem, 34vw); color: var(--paper); }
 /* Waiting chapters stay in the reading order for screen readers and the Tab key; they are only unseen. */
 .js:not(.plain) .panel:not(.on) > * { opacity: 0 !important; }
 .js:not(.plain) .panel.on > * { will-change: transform, opacity; }
-.js:not(.plain) .panel.on :is(a, button) { pointer-events: auto; }
+.js:not(.plain) .panel.on :is(a, button, input) { pointer-events: auto; }
 .plain :is(#world, #shade, #mist) { display: none; }
 
 h1 { font: 700 clamp(4.4rem, 13.2vw, 13rem)/0.78 var(--display); letter-spacing: -0.01em; margin-left: -0.03em; }
@@ -83,7 +92,7 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .begin .wave { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .begin .mute { display: none; }
 
-/* The complaint a district arrived with: the same paper tag that hangs on its cable. */
+/* A paper tag: where a piece of work belongs. */
 .tag { margin-bottom: 1rem; }
 .tag span { position: relative; display: inline-block; padding: 0.32rem 0.85rem 0.36rem 1.9rem; font-weight: 600; font-size: 0.98rem; line-height: 1.3; color: #3c241b; background: #f3e2bf; clip-path: polygon(0.75rem 0, 100% 0, 100% 100%, 0.75rem 100%, 0 68%, 0 32%); }
 .tag span::before { content: ''; position: absolute; left: 0.8rem; top: 50%; width: 0.42rem; height: 0.42rem; margin-top: -0.21rem; border-radius: 50%; background: #3c241b; }
@@ -98,10 +107,24 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .js:not(.plain) .turn.done .fix { opacity: 0; translate: 0 -0.4rem; pointer-events: none !important; }
 .js:not(.plain) .turn.busy:not(.done) .fix { opacity: 0.35; }
 .plain .fix, :root:not(.js) .fix { display: none; }
+/* Three colours to choose from, as buttons made of the same part. */
+.swatches { display: flex; gap: 0.7rem; }
+.swatches button { width: 4.2rem; height: 2.75rem; border-radius: 99px; background: var(--c); border: 3px solid transparent; background-clip: padding-box; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent); transition: scale 0.2s, box-shadow 0.2s; }
+.swatches button:hover { scale: 1.06; box-shadow: 0 0 0 3px var(--c); }
+/* What it is made with: quiet, for those who can read it. */
+.made { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.95rem; margin-top: 1.25rem; padding-top: 0.95rem; border-top: 1px solid rgb(242 235 221 / 0.16); font-size: 0.86rem; font-weight: 500; line-height: 1.2; color: rgb(242 235 221 / 0.74); }
+.made li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.made svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* A remark in passing, not a headline. */
-#system h2 { font: 500 clamp(1.05rem, 1.35vw, 1.3rem)/1.5 var(--body); max-width: 20em; }
 
+/* The visitor's note. */
+.note { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.4rem; max-width: 34rem; }
+.note input { flex: 1 1 16rem; min-width: 0; min-height: 3.2rem; padding: 0 1.1rem; font: 500 1.0625rem/1 var(--body); color: #2b2119; background: #f3e3ad; border: 0; border-radius: 0.5rem; }
+.note input::placeholder { color: rgb(43 33 25 / 0.62); }
+.note button { min-height: 3.2rem; padding: 0 1.5rem; border-radius: 99px; background: var(--thread); color: #140500; font-weight: 700; transition: background-color 0.2s; }
+.note button:hover { background: var(--thread-lit); }
+.js:not(.plain) .links .mail { background: none; border-color: currentColor; color: inherit; }
+.plain .note, :root:not(.js) .note { display: none; }
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
 .links a { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.35rem; border-radius: 99px; font-weight: 650; text-decoration: none; border: 2px solid currentColor; transition: background-color 0.2s, color 0.2s, border-color 0.2s; }
 .links a:hover { background: var(--paper); border-color: var(--paper); color: var(--night); }
@@ -121,7 +144,7 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .marks span { opacity: 0; translate: 0.5rem 0; transition: opacity 0.2s, translate 0.2s; font-size: 0.92rem; white-space: nowrap; background: rgb(3 9 12 / 0.86); color: var(--paper); padding: 0.2rem 0.75rem; border-radius: 99px; pointer-events: none; }
 .marks a:hover span, .marks a:focus-visible span { opacity: 1; translate: 0 0; }
 /* A new hour announces itself, then gets out of the picture. */
-.marks a[aria-current] span { animation: tell 3.2s ease-out; }
+.marks a[aria-current] span { animation: tell 2.4s ease-out; }
 @keyframes tell { 0% { opacity: 0; translate: 0.5rem 0; } 10%, 75% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 
 /* What Alice says, for those who watch in silence. */
@@ -130,7 +153,7 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .plain .purring, [data-sound='on'] .purring { display: none; }
 
 /* Toast -------------------------------------------------------------------- */
-.toast { position: fixed; z-index: 6; left: 50%; bottom: 2rem; translate: -50% 1rem; opacity: 0; transition: opacity 0.25s, translate 0.25s; background: var(--paper); color: var(--night); font: 600 1.6rem/1 var(--display); padding: 0.7rem 1.2rem; border-radius: 99px; pointer-events: none; }
+.toast { position: fixed; z-index: 6; left: 50%; top: 5rem; translate: -50% -1rem; opacity: 0; transition: opacity 0.25s, translate 0.25s; background: var(--paper); color: var(--night); font: 600 1.6rem/1 var(--display); padding: 0.7rem 1.2rem; border-radius: 99px; pointer-events: none; }
 .toast.on { opacity: 1; translate: -50% 0; }
 
 /* Loader: a black screen and a thought being typed. ----------------------------- */
@@ -147,14 +170,14 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .ready .loader, .plain .loader { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* Small screens: the scene keeps the top, words take the bottom. ------------------ */
-@media (max-width: 760px), (max-aspect-ratio: 4/3) {
+@media (max-width: 760px), (max-aspect-ratio: 5/4) {
   .mist { background: linear-gradient(0deg, rgb(3 8 11 / 0.95) 0%, rgb(3 8 11 / 0.84) 30%, rgb(3 8 11 / 0.45) 46%, transparent 62%); }
   .shade { background: linear-gradient(180deg, rgb(3 9 12 / 0.7) 0%, transparent 13%), linear-gradient(0deg, rgb(3 9 12 / 0.97) 0%, rgb(3 9 12 / 0.94) 38%, rgb(3 9 12 / 0.72) 50%, transparent 66%); }
   .js:not(.plain) .panel { top: auto; bottom: calc(1.6rem + env(safe-area-inset-bottom)); translate: none; width: auto; right: var(--edge); max-width: 34rem; }
-  .js:not(.plain) :is(.is-open, .is-case) .panel { width: auto; }
+  .js:not(.plain) :is(.is-open, .is-act) .panel { width: auto; }
   .text { margin-top: 0.8rem; font-size: 1rem; line-height: 1.5; }
   .text + .text { margin-top: 0.6rem; }
-  h2, .is-case h2 { font-size: clamp(2.1rem, 9.4vw, 3.2rem); }
+  h2, .is-act h2 { font-size: clamp(2.1rem, 9.4vw, 3.2rem); }
   h1 { font-size: clamp(4.2rem, 23vw, 9rem); }
   .hint { margin-top: 0.8rem; }
   .bar { padding-block: 0.6rem; }
@@ -164,10 +187,10 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
   .marks a { height: 2.1rem; padding-right: 2.2rem; }
   .marks ol::before, .marks ol::after { right: 0.84rem; top: 1rem; bottom: 1rem; }
   .marks a::after { right: 0.53rem; width: 0.65rem; height: 0.65rem; }
-  .toast { bottom: auto; top: 4.5rem; }
+  .toast { top: 4.5rem; width: max-content; max-width: 88vw; text-align: center; font-size: 1.35rem; }
 }
 @media (max-height: 640px) and (min-width: 761px) and (min-aspect-ratio: 1/1) {
-  h2, .is-case h2 { font-size: 2.1rem; }
+  h2, .is-act h2 { font-size: 2.1rem; }
   .js:not(.plain) .panel { top: 54%; }
   .tag { margin-bottom: 0.5rem; }
   .text { margin-top: 0.6rem; font-size: 0.98rem; line-height: 1.45; }

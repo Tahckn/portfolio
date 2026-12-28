@@ -113,6 +113,17 @@ export class Sound {
     if (c > 0.65 && due('heart', 1.05 - c * 0.45)) { this.ping(this.noise, 52, 0.8, 0.22); this.ping(this.noise, 46, 0.6, 0.26, 'sine', 0.17); }
   }
 
+  /** A sheet of paper being picked up and let go. */
+  paper() {
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime, n = Math.floor(c.sampleRate * 0.5), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) { const x = i / n; d[i] = (Math.random() * 2 - 1) * (Math.sin(x * Math.PI) ** 2) * (0.35 + 0.65 * Math.abs(Math.sin(x * 31 + Math.sin(x * 90)))); }
+    const g = new GainNode(c, { gain: 0.07 });
+    const s = new AudioBufferSourceNode(c, { buffer: b });
+    s.connect(new BiquadFilterNode(c, { type: 'bandpass', frequency: 3200, Q: 0.6 })).connect(g).connect(this.calm);
+    s.start(t);
+  }
+
   private ping(to: AudioNode, freq: number, gain: number, decay: number, type: OscillatorType = 'sine', wait = 0) {
     if (!this.on || !this.ctx) return;
     const c = this.ctx, t = c.currentTime + wait;
