@@ -40,3 +40,9 @@ Sitenin hikâyesi. Metinlerin güncel hali `src/content/tr.ts` ve `en.ts` içind
 | 15 | Sizin işiniz | Şafak. Ziyaretçi işini neyin zorlaştırdığını kâğıda yazıyor, kâğıt ışıklı pencereye uçuyor. E-posta taslağı bu cümleyle açılıyor; göndermek ona kalıyor. |
 
 Sahnedeki nesne metindeki şeyin kendisi olmalıdır: gemi anlatılıyorsa masada gemi durur. İlk kez bakan biri en çok bunun tutmadığı yerde koptu.
+
+## Ben ve ekip
+
+- **“Ben”:** analiz, karar, plan ve kendi yazdığım kod.
+- **“Ekibimle … kurduk”:** birlikte yapılan her şey. Ekip 8 kişi; sayı ve tarihler CV'den gelir.
+- Tek bir kişiye “o yaptı” diye atıf yapılmaz, birlikte yapılan iş de “ben yaptım” diye yazılmaz.

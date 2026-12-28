@@ -10,7 +10,7 @@ export const tr: Content = {
   chapters: 'Bölümler',
   bar: { work: 'İşler', story: 'Hikâye', sound: 'Ses', switchLabel: 'EN', switchTo: 'English version' },
   stages: [
-    { time: 'Önce', name: 'Takılan yerler' }, { time: '2024', name: 'Başlangıç' }, { time: '2025', name: 'Yeni giriş' }, { time: '2025 sonu', name: 'Alt taraf' }, { time: '2026', name: 'Üstündeki işler' }, { time: 'Bir gece', name: 'Rüya' }, { time: 'Ertesi gün', name: 'Bu iş kimde?' }, { time: 'Bugün', name: 'Sizin işiniz' },
+    { time: 'Önce', name: 'Takılan yerler' }, { time: '2024', name: 'Başlangıç' }, { time: '2025', name: 'Yeni giriş' }, { time: '2025 sonu', name: 'Yeni mimari' }, { time: '2026', name: 'Üstündeki işler' }, { time: 'Bir gece', name: 'Rüya' }, { time: 'Ertesi gün', name: 'Bu iş kimde?' }, { time: 'Bugün', name: 'Sizin işiniz' },
   ],
   hero: {
     name: 'Taha Çeken',
@@ -52,9 +52,9 @@ export const tr: Content = {
     under: {
       tag: 'buna dokunmayalım',
       title: 'Tech lead oldum, mimariyi yenilemeye başladık.',
-      body: 'Bu ekranların altında büyük, eski sistemler çalışıyordu. Şirket işine devam ederken onları küçük servislerle değiştirmeyi planladım.',
+      body: 'Bu ekranların altında büyük, eski sistemler çalışıyordu. Şirket işine devam ederken küçük servislere geçişi planladım.',
       fix: 'Altını değiştirin',
-      result: 'Çoğunu bir ekip arkadaşım kurdu, taşıma kısmının çoğunu ben yazdım. Eskilerin bir kısmı hâlâ yerinde.',
+      result: '8 kişilik ekibimle 7 servisi sıfırdan kurduk. Geçiş sürüyor, eskilerin bir kısmı hâlâ yerinde.',
       made: ['django', '→', 'nestjs', 'postgresql', 'rabbitmq', 'temporal', 'docker'],
     },
     ship: {
@@ -150,7 +150,7 @@ export const tr: Content = {
             found: 'Aynı kurallar iki ayrı yerde yazılıydı ve zamanla birbirini tutmaz olmuştu.',
             done: 'Kuralları tek yerde topladık. Güzergâhtan ve araçtan anlaşılan bilgileri sistem kendisi dolduruyor, gerekmeyen soru ekrana hiç gelmiyor. Kayıt, denizcilik şirketinin sistemine onun istediği biçimde gidiyor.',
             changed: 'Formu müşteri kendisi dolduruyor, bugüne kadar binlercesi böyle girildi. Ekibimiz baştan yazmak yerine gelen kaydı kontrol ediyor.',
-            mine: 'Müşterinin gördüğü ekranı ben yazdım, kuralları tek yerde ben topladım. Arka tarafı bir ekip arkadaşım başlattı, sonra birlikte geliştirdik.',
+            mine: 'Müşterinin gördüğü ekranı ben yazdım, kuralları tek yerde ben topladım. Arka tarafı ekibimle birlikte geliştirdik.',
             tech: 'React, TypeScript, Python, Django, dış sistem entegrasyonu',
           },
         },
@@ -162,7 +162,7 @@ export const tr: Content = {
             found: 'Aynı düzeltmeyi farklı programlarda baştan yapıyorduk. Arkada da iki büyük sistem bütün işleri birden taşıyordu.',
             done: 'Önce ekranların kodunu tek yerde topladık. Sonra girişi ve yetkiyi yeni sisteme taşıdık, web ve mobil uygulamaların geçtiği tek kapıya kimlik kontrolü koyduk. Şimdi arkadaki büyük sistemleri adım adım küçük parçalara ayırıyoruz.',
             changed: 'Bir kere giriş yapmak yetiyor. Bir programı güncellerken öbürlerine dokunmuyoruz. Şirketler grubumuza yeni biri katılınca hazır parçalarla kendi ekranını alıyor.',
-            mine: 'Web uygulamalarını tek yerde ben topladım, giriş ve yetki geçişini ben yaptım, kapıdaki kontrolü ben yazdım. Servislere geçişi planladım; taşıma servisinin kodunun çoğu benim, öbür servislerin çoğunu bir ekip arkadaşım kurdu.',
+            mine: 'Web uygulamalarını tek yerde ben topladım, giriş ve yetki geçişini ben yaptım, kapıdaki kontrolü ben yazdım. Servislere geçişi planladım, 8 kişilik ekibimle birlikte kurduk; taşıma servisinin ana geliştiricisi benim.',
             tech: 'Monorepo, monolitten mikroservislere geçiş, tek API gateway, Amazon Cognito, React, NestJS, Django, AWS',
           },
         },
@@ -185,7 +185,7 @@ export const tr: Content = {
             found: 'Yazılanı kontrol ederken hep aynı şeyleri düzeltiyorduk. Bir işin neden öyle yapıldığını öğrenmek için de yapan kişiyi bulmak gerekiyordu.',
             done: 'Kuralları bütün ekiplerin okuduğu tek bir yere yazdık. Yeni bir istek gelince yapay zekâ önce kimin istediğini, bugün nasıl idare edildiğini ve işe yaradığını nasıl anlayacağımızı soruyor. Sonra plan, kod ve kontrol geliyor. Alınan kararlar ve sonraya bıraktığımız işler o sırada yazılıyor, iş takip listesi de güncelleniyor.',
             changed: 'Bir kuralı bir kere düzeltmek bütün projelere yetiyor. Bir özelliğin neden yapıldığı, yapan kişi orada olmasa da bulunuyor.',
-            mine: 'Ben başlattım. İş akışının ve ortak kuralların çoğunu ben yazdım; altyapı, mobil ve veri kurallarını o ekipler ekledi.',
+            mine: 'Ben başlattım, iş akışının ve ortak kuralların çoğunu ben yazdım. Üç ekipten mühendisler kendi alanlarının kurallarını ekliyor.',
             tech: 'Yapay zekâ kodlama eklentileri, mimari karar kayıtları (ADR), teknik borç kayıtları, Jira bağlantısı, otomatik kontroller',
           },
         },
@@ -207,7 +207,7 @@ export const tr: Content = {
     cv: {
       heading: 'Özgeçmiş',
       steps: [
-        { when: '2024’ten beri', what: 'Tech Lead, full-stack', where: 'ABC Lojistik, Kayseri', note: 'Front-end geliştirici olarak başladım. Şimdi birden çok şirketin kullandığı bir platformun mimarisiyle, ortak kod kurallarıyla ve yapay zekâ destekli geliştirme düzeniyle ilgileniyorum.' },
+        { when: '2024’ten beri', what: 'Tech Lead, full-stack', where: 'ABC Lojistik, Kayseri', note: 'Kasım 2024’te front-end geliştirici olarak başladım, Haziran 2025’te tech lead oldum. Dört yazılımcı, iki veri analisti ve iki DevOps mühendisinden oluşan 8 kişilik ekibin teknik yönünü belirliyor, süreç analizinden koda kadar kendim de geliştiriyorum.' },
         { when: '2023–2024', what: 'Serbest full-stack geliştirici', where: 'Uzaktan', note: 'Yönetim panelli e-ticaret kataloğu, içerik yönetimli kurumsal site.' },
         { when: '2023–2024', what: 'Front-end geliştirici', where: 'Ünlem Bilişim, Kayseri', note: 'Web uygulamaları ve ortak bileşen paketleri.' },
         { when: '2021–2023', what: 'Lisans, Yönetim Bilişim Sistemleri', where: 'Anadolu Üniversitesi' },

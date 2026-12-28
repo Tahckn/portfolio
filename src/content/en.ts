@@ -10,7 +10,7 @@ export const en: Content = {
   chapters: 'Chapters',
   bar: { work: 'Work', story: 'Story', sound: 'Sound', switchLabel: 'TR', switchTo: 'Türkçe sürüm' },
   stages: [
-    { time: 'First', name: 'Where it gets stuck' }, { time: '2024', name: 'The start' }, { time: '2025', name: 'New login' }, { time: 'Late 2025', name: 'Underneath' }, { time: '2026', name: 'What’s on top' }, { time: 'One night', name: 'Dream' }, { time: 'Next day', name: 'Who has this one?' }, { time: 'Today', name: 'Your work' },
+    { time: 'First', name: 'Where it gets stuck' }, { time: '2024', name: 'The start' }, { time: '2025', name: 'New login' }, { time: 'Late 2025', name: 'New architecture' }, { time: '2026', name: 'What’s on top' }, { time: 'One night', name: 'Dream' }, { time: 'Next day', name: 'Who has this one?' }, { time: 'Today', name: 'Your work' },
   ],
   hero: {
     name: 'Taha Çeken',
@@ -52,9 +52,9 @@ export const en: Content = {
     under: {
       tag: 'let’s not touch that',
       title: 'I became tech lead, and we began renewing the architecture.',
-      body: 'Large, old systems were running underneath these screens. I planned replacing them with small services while the company kept working.',
+      body: 'Large, old systems were running underneath these screens. I planned the move to small services while the company kept working.',
       fix: 'Change what’s underneath',
-      result: 'A teammate built most of them; I wrote most of the transport one. Some of the old ones are still in place.',
+      result: 'With my team of 8 we built 7 services from scratch. The move goes on; some of the old ones are still in place.',
       made: ['django', '→', 'nestjs', 'postgresql', 'rabbitmq', 'temporal', 'docker'],
     },
     ship: {
@@ -150,7 +150,7 @@ export const en: Content = {
             found: 'The same rules were written in two places, and over time the two had stopped agreeing.',
             done: 'We brought the rules together in one place. Whatever follows from the route and the vehicle is filled in by the system, and questions that don’t apply never appear. The booking then goes to the shipping line’s system in the form it expects.',
             changed: 'Customers fill in the form themselves, and thousands have come in that way. Our team checks what comes in instead of typing it all again.',
-            mine: 'I wrote the screen customers see and brought the rules together. A teammate started the back end, and we have built on it together since.',
+            mine: 'I wrote the screen customers see and brought the rules together. My team and I built the back end together.',
             tech: 'React, TypeScript, Python, Django, third-party integration',
           },
         },
@@ -162,7 +162,7 @@ export const en: Content = {
             found: 'We were making the same fix again in different programs. Behind them, two large systems carried every kind of work at once.',
             done: 'First we put the code for all the screens in one place. Then we moved login and permissions to a new system and put an identity check on the single door that web and mobile apps go through. Now we are splitting the large systems behind them into smaller parts, step by step.',
             changed: 'Logging in once is enough. Updating one program leaves the others alone. When a new company joins the group, it gets its own screens from parts we already have.',
-            mine: 'I brought the web apps together, moved login and permissions over, and wrote the check at the door. I planned the move to services; most of the transport service’s code is mine, and a teammate built most of the others.',
+            mine: 'I brought the web apps together, moved login and permissions over, and wrote the check at the door. I planned the move to services and built them with my team of 8; I am the main developer of the transport service.',
             tech: 'Monorepo, monolith to microservices, single API gateway, Amazon Cognito, React, NestJS, Django, AWS',
           },
         },
@@ -185,7 +185,7 @@ export const en: Content = {
             found: 'We kept correcting the same things in review. And to learn why something had been done a certain way, you had to find the person who did it.',
             done: 'We wrote the rules in one place that every team reads. When a request comes in, the tool first asks who wants it, how they manage today and how we will know it worked. Planning, code and checking come after that. Decisions, and work we left for later, are written down along the way, and the task list is updated too.',
             changed: 'Fixing a rule once is enough for every project. Why a feature exists can be looked up even when the person who built it isn’t around.',
-            mine: 'I started it, and wrote most of the workflow and the shared rules. The infrastructure, mobile and data teams added their own.',
+            mine: 'I started it, and wrote most of the workflow and the shared rules. Engineers from three teams add the rules of their own fields.',
             tech: 'AI coding plugins, architecture decision records (ADR), technical debt records, Jira integration, automated checks',
           },
         },
@@ -207,7 +207,7 @@ export const en: Content = {
     cv: {
       heading: 'CV',
       steps: [
-        { when: 'Since 2024', what: 'Tech Lead, full-stack', where: 'ABC Lojistik, Kayseri', note: 'I look after the architecture, the shared code rules and the way we develop with AI on a platform used by several companies.' },
+        { when: 'Since 2024', what: 'Tech Lead, full-stack', where: 'ABC Lojistik, Kayseri', note: 'I started as a front-end developer in November 2024 and became tech lead in June 2025. I set the technical direction for a team of 8 (four developers, two data analysts, two DevOps engineers) and still build things myself, from process analysis to code.' },
         { when: '2023–2024', what: 'Freelance full-stack developer', where: 'Remote', note: 'E-commerce catalogue with an admin panel, company website with content management.' },
         { when: '2023–2024', what: 'Front-end developer', where: 'Ünlem Bilişim, Kayseri', note: 'Web apps and shared component packages.' },
         { when: '2021–2023', what: 'BSc, Management Information Systems', where: 'Anadolu University' },
