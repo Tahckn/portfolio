@@ -1,11 +1,12 @@
 import type { Act } from '../world/chapters';
+import type { Icon } from './icons';
 
 export type Locale = 'tr' | 'en';
 
 /** How a piece of work is told on the work page. `found` is what looking into it showed; `mine` is his share of a team's work; `tech` is for those who ask. */
 export interface Account { name: string; problem: string; found?: string; done: string; changed: string; mine?: string; tech: string }
 /** A chapter in which something gets done: what it was about, what the visitor can do about it, and what came of it. */
-export interface Deed { tag?: string; title: string; body: string; fix: string; result: string }
+export interface Deed { tag?: string; title: string; body: string; fix: string; result: string; /** For those who can read them: what it is made with. An arrow stands between what was and what is. */ made?: (Icon | '→')[] }
 /** A piece of work on the work page, with the sentence people used to say about it. */
 export interface Work { tag: string; work: Account }
 export interface Step { when: string; what: string; where: string; note?: string }
@@ -27,6 +28,8 @@ export interface Content {
   stages: { time: string; name: string }[];
   hero: { name: string; line: string; sound: string; hint: string };
   acts: Record<Act, Deed>;
+  /** Heads the row of icons for screen readers. */
+  madeWith: string;
   /** The colours the slab can wear: name, tone, brighter tone. */
   colours: [name: string, tone: string, lit: string][];
   stuck: Scene;

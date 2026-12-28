@@ -19,6 +19,7 @@ npm run build    # type-check + static build into dist/
 | Path | What |
 | --- | --- |
 | `src/content/tr.ts`, `en.ts` | All copy. Same shape, typed by `types.ts`. Rendered to plain HTML at build time. |
+| `src/content/icons.ts` | Marks of the tools that were used (Simple Icons, CC0), for the row under the text and the blocks under the slab. |
 | `src/world/story.ts` | The timeline: camera shots, blinks, weather, where things stand, Alice's cues, sound levels. |
 | `src/world/notes.ts` | What people said, from the windows to the board to the slab, and the visitor's own sheet. |
 | `src/world/platform.ts` | The slab: the two pages, the die, the door, the blocks underneath, and the one colour the visitor picks. |

@@ -1,3 +1,4 @@
+import { ICONS } from './icons';
 import { STAGES, type Act } from '../world/chapters';
 import { EMAIL, PROFILES, type Content, type Link } from './types';
 
@@ -14,7 +15,7 @@ const act = (id: Act, c: Content) => {
   const ask = id === 'kit'
     ? `<div class="fix swatches" data-act="${id}" role="group" aria-label="${esc(d.fix)}">${c.colours.map(([name, tone, lit]) => `<button type="button" data-tone="${tone}" data-lit="${lit}" style="--c:${tone}" aria-label="${esc(name)}"></button>`).join('')}</div>`
     : `<button type="button" class="hint fix" data-act="${id}">${esc(d.fix)}</button>`;
-  return chapter(id, `${d.tag ? `<p class="tag"><span>${esc(d.tag)}</span></p>` : ''}${h2(d.title)}<p class="text">${esc(d.body)}</p><div class="turn">${ask}<p class="text result">${esc(d.result)}</p></div>`, 'is-act');
+  return chapter(id, `${d.tag ? `<p class="tag"><span>${esc(d.tag)}</span></p>` : ''}${h2(d.title)}<p class="text">${esc(d.body)}</p><div class="turn">${ask}<p class="text result">${esc(d.result)}</p></div>${d.made ? `<ul class="made" aria-label="${esc(c.madeWith)}">${d.made.map((k) => (k === '→' ? '<li class="to">→</li>' : `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICONS[k].d}"/></svg>${esc(ICONS[k].name)}</li>`)).join('')}</ul>` : ''}`, 'is-act');
 };
 const out = (l: Link) => `<a href="${l.href}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
 

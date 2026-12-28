@@ -3,6 +3,7 @@ import {
 } from 'three/webgpu';
 import { float, mix, mx_noise_float, positionGeometry, sin, step, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { ICONS, type Icon } from '../content/icons';
 import { smoothstep } from './ease';
 import type { Node } from './felt';
 import { clamp, lerp, ramp, smooth } from './math';
@@ -68,6 +69,25 @@ function madePage(title: string, side: 0 | 1, mark: boolean) {
     box(x, 310, 686, 316, 20, '#15272c');
     for (let r = 0; r < 5; r++) { const y = 340 + r * 56; box(x + 28, y, 130 + ((r * 7) % 4) * 26, 16, 8, '#8fa7ab'); box(x + 300, y, 90 + ((r * 3) % 4) * 30, 16, 8, '#3d5a61'); box(x + 548, y - 8, 108, 32, 16, '#24404a', r === side + 1); }
   });
+}
+
+/** What the old blocks were made of, and what carries things now, three parts in front of every block that goes. */
+const WAS: Icon[] = ['django', 'python', 'celery', 'django'];
+const IS: Icon[] = ['typescript', 'nestjs', 'postgresql', 'redis', 'rabbitmq', 'temporal', 'docker', 'terraform', 'actions'];
+/** All of those marks on one sheet, and a small square for each. */
+function marks() {
+  const all = [...new Set([...WAS, ...IS])], side = 4, px = 160;
+  const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  c.width = c.height = side * px;
+  g.fillStyle = '#fff';
+  all.forEach((k, i) => { g.save(); g.translate((i % side) * px + 14, Math.floor(i / side) * px + 14); g.scale((px - 28) / 24, (px - 28) / 24); g.fill(new Path2D(ICONS[k].d), 'evenodd'); g.restore(); });
+  const sheet = new CanvasTexture(c); sheet.anisotropy = 8;
+  const square = (k: Icon, size: number) => {
+    const q = new PlaneGeometry(size, size), at = q.attributes.uv!, i = all.indexOf(k);
+    for (let n = 0; n < at.count; n++) at.setXY(n, ((i % side) + at.getX(n)) / side, 1 - (Math.floor(i / side) + 1 - at.getY(n)) / side);
+    return q;
+  };
+  return { sheet, square };
 }
 
 const solid = (g: BufferGeometry, m: Material, parent: Group, x = 0, y = 0, z = 0) => {
@@ -160,16 +180,23 @@ export class Platform {
     part.colorNode = vec3(0.05, 0.085, 0.095);
     const seam: Node = smoothstep(float(0.0035), float(0.0015), p.y.sub(0.012).abs());
     part.emissiveNode = (uAccent as Node).mul(seam).mul((this.uLanding as Node).mul(3.5).add(1.3).add(sin(time.mul(1.7).add(p.x.mul(30))).mul(0.15)));
+    const { sheet, square } = marks(), ink = texture(sheet).a as Node;
+    const carved = new MeshStandardNodeMaterial({ transparent: true, roughness: 1, depthWrite: false }), shining = new MeshStandardNodeMaterial({ transparent: true, roughness: 0.6, depthWrite: false });
+    carved.colorNode = vec3(0.045, 0.04, 0.034); carved.opacityNode = ink.mul(0.82);
+    shining.colorNode = vec3(0.75, 0.72, 0.64); shining.opacityNode = ink; shining.emissiveNode = vec3(0.9, 0.84, 0.72).mul(0.42);
+    const mark = (k: Icon, size: number, m: Material, parent: Group, x: number, y: number, z: number) => { const o = solid(square(k, size), m, parent, x, y, z); o.castShadow = false; };
     const block = round(0.212, BASE - 0.002, 0.3, 0.007), small = round(0.066, BASE - 0.002, 0.093, 0.005);
     OLD.forEach((x, i) => {
       const parent = this.halves[i < 2 ? 0 : 1]!.base, g = new Group();
       solid(block, worn, g, 0, BASE / 2, 0);
+      mark(WAS[i]!, 0.044, carved, g, 0, BASE / 2, 0.1506);
       g.position.x = x;
       parent.add(g);
       this.old.push(g);
       if (i >= REPLACED) return;
       const f = new Group();
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) solid(small, part, f, a * 0.0715, BASE / 2, b * 0.101);
+      for (let a = 0; a < 3; a++) mark(IS[i * 3 + a]!, 0.033, shining, f, (a - 1) * 0.0715, BASE / 2 - 0.0085, 0.101 + 0.0471);
       f.position.x = x;
       parent.add(f);
       this.fresh.push(f);

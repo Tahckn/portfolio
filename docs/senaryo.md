@@ -16,7 +16,7 @@ Sitenin hikâyesi. Metinlerin güncel hali `src/content/tr.ts` ve `en.ts` içind
 7. **Her mekân ya da mevsim değişimi bir göz kırpmadır.** Alice de yalnız kimse bakmazken yer değiştirir. Sorunu çözmez, gürültüyü keser.
 8. **Hikâye tek ışıklı pencereden girer, aynı pencereden çıkar.** O pencere son karede okuyandır.
 9. **Oda anlatmaz, gösterir.** Bench, halter ve kahve odanın eşyasıdır. Şehri yalnız Erciyes belli eder.
-10. **Sektör ve yazılım terimi yok.** Teknik adlar yalnız İşler sayfasının “Teknik” satırındadır.
+10. **Cümle herkese, ikon anlayana.** Metin sektör ve yazılım bilmeyen birine konuşur; yalnız “tasarım sistemi”, “monorepo”, “mimari” ve “servis” gibi, yanında ne olduğu anlatılan kelimeler geçer. Teknoloji adları metnin altındaki küçük ikon satırında ve levhanın altındaki blokların yüzünde durur: eskilerde Django, yenilerde bugünkü yapı. İkonu olan her şey gerçekten kullanılıyor.
 11. **Metin konuşur gibi yazılır.** Özdeyiş, simetrik cümle, slogan yok. Yazılan her olay kayıtlarda vardır; olmayan yazılmaz.
 
 ## Sahneler
