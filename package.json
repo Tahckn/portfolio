@@ -1,23 +1,26 @@
 {
   "name": "portfolio",
   "type": "module",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "scripts": {
-    "dev": "astro dev",
-    "build": "astro check && astro build",
-    "preview": "astro preview"
+  "engines": {
+    "node": ">=22"
   },
-  "devDependencies": {
-    "@astrojs/check": "^0.9.12",
-    "@types/three": "^0.187.0",
-    "typescript": "^5.9.3"
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/ibm-plex-sans": "^5.3.0",
-    "@fontsource/ibm-plex-sans-condensed": "^5.3.0",
-    "astro": "^5.18.2",
-    "three": "^0.187.0"
+    "@fontsource-variable/handjet": "^6.0.1",
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "lenis": "^1.3.32",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }
