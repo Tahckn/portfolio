@@ -160,6 +160,8 @@ export interface AliceState {
 }
 
 export class Alice {
+  /** Her bow. From behind it is only a red speck in the fur, so there it is left out. */
+  readonly tie = new Group();
   readonly group = new Group();
   readonly state: AliceState = { position: new Vector3(), heading: 0, asleep: true, look: new Vector3(), petted: 0, side: 0 };
   /** Invisible volume used for hover and tap. */
@@ -320,7 +322,8 @@ export class Alice {
     const knot = new Mesh(ball, cloth); knot.scale.set(0.0105, 0.0125, 0.0105); knot.position.z = 0.005; bow.add(knot);
     const bell = new Mesh(ball, new MeshStandardNodeMaterial({ color: '#d9dde2', roughness: 0.25, metalness: 0.75, emissive: '#8a9097', emissiveIntensity: 0.35 })); bell.scale.setScalar(0.0115); bell.position.set(0, -0.025, 0.012); bow.add(bell);
     this.bell = bell;
-    this.bones.neck.add(collar, bow);
+    this.tie.add(collar, bow);
+    this.bones.neck.add(this.tie);
   }
 
   /** The side of her face, where a hand would land. */

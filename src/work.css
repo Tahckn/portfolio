@@ -37,13 +37,17 @@ a, button { color: inherit; font: inherit; }
 .cases { background: #0b0e11; }
 .cases header, .cv header { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); align-items: end; gap: 1rem 4rem; margin-bottom: clamp(2rem, 6vh, 4rem); }
 :is(.cases, .cv, .own) h2 { font-size: clamp(2.2rem, 4.4vw, 4.2rem); font-weight: 720; line-height: 1; letter-spacing: -0.04em; }
-.cases article { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 0.4rem 4rem; padding: 2.2rem 0 2.4rem; border-top: 1px solid rgb(236 231 219 / 0.18); }
+.cases article { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: auto auto auto 1fr; gap: 0.4rem 4rem; padding: 2.2rem 0 2.4rem; border-top: 1px solid rgb(236 231 219 / 0.18); }
 .cases .said { grid-column: 1; color: #ff9a5c; font-weight: 600; }
 .cases h3 { grid-column: 1; margin: 0; font-size: clamp(1.4rem, 2vw, 1.9rem); line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
-.cases dl { grid-column: 2; grid-row: 1 / span 3; margin: 0; display: grid; gap: 1.1rem; }
+.cases dl { grid-column: 2; grid-row: 1 / span 4; margin: 0; display: grid; gap: 1.1rem; align-content: start; }
 .cases dl div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1rem; }
 .cases dt { color: rgb(236 231 219 / 0.62); font-weight: 600; }
 .cases dd { margin: 0; max-width: 40rem; }
+/* What came of it, first: it is all most people read. */
+.cases .came { grid-column: 1; margin-top: 0.7rem; max-width: 26rem; font-weight: 600; line-height: 1.5; color: #f3d9a4; }
+.cases .said, .cases h3, .cases .came { align-self: start; }
+.cases .tech { font-size: 0.95rem; color: rgb(236 231 219 / 0.72); }
 .own { padding: clamp(3rem, 9vh, 6rem) var(--edge) 0; background: #010409; }
 .own p { margin-top: 0.8rem; }
 .cv ol { margin: 0; padding: 0; list-style: none; }

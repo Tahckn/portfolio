@@ -1,5 +1,5 @@
-import { STAGES } from '../world/chapters';
-import { EMAIL, PROFILES, type Case, type Content, type Link } from './types';
+import { STAGES, type Act } from '../world/chapters';
+import { EMAIL, PROFILES, type Content, type Link } from './types';
 
 /* Runs at build time only: every word ships as plain HTML. */
 
@@ -8,10 +8,20 @@ const paras = (list: string[]) => list.map((p) => `<p class="text">${esc(p)}</p>
 const chapter = (id: string, inner: string, cls = '') => `<section class="chapter ${cls}" id="${id}"><div class="panel">${inner}</div></section>`;
 const h2 = (s: string) => `<h2>${esc(s)}</h2>`;
 const scene = (id: string, c: { title: string; body: string[] }) => chapter(id, h2(c.title) + paras(c.body));
-const problem = (id: string, c: Case, i: number) => chapter(id, `<p class="tag"><span>${esc(c.tag)}</span></p>${h2(c.title)}<p class="text">${esc(c.body)}</p><div class="turn"><button type="button" class="hint fix" data-fix="${i}">${esc(c.fix)}</button><p class="text result">${esc(c.result)}</p></div>`, 'is-case');
+/** One colour to pick, or one thing to press, and then what came of it. */
+const act = (id: Act, c: Content) => {
+  const d = c.acts[id];
+  const ask = id === 'kit'
+    ? `<div class="fix swatches" data-act="${id}" role="group" aria-label="${esc(d.fix)}">${c.colours.map(([name, tone, lit]) => `<button type="button" data-tone="${tone}" data-lit="${lit}" style="--c:${tone}" aria-label="${esc(name)}"></button>`).join('')}</div>`
+    : `<button type="button" class="hint fix" data-act="${id}">${esc(d.fix)}</button>`;
+  return chapter(id, `${d.tag ? `<p class="tag"><span>${esc(d.tag)}</span></p>` : ''}${h2(d.title)}<p class="text">${esc(d.body)}</p><div class="turn">${ask}<p class="text result">${esc(d.result)}</p></div>`, 'is-act');
+};
 const out = (l: Link) => `<a href="${l.href}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
 
 const SPEAKER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5z"/><path class="wave" d="M15.2 9a4.2 4.2 0 0 1 0 6M17.6 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="mute" d="m15.5 9.5 5 5m0-5-5 5"/></svg>`;
+
+/** The order a piece of work is told in. */
+const FIELDS = ['problem', 'found', 'done', 'mine', 'tech'] as const;
 
 export type Page = 'story' | 'work';
 export const pathOf = (locale: Content['locale'], page: Page, base: string) =>
@@ -39,18 +49,23 @@ export function renderStory(c: Content, base: string) {
 <div class="mist" id="mist" aria-hidden="true"></div><div class="shade" id="shade" aria-hidden="true"></div>
 <main id="story">
 ${chapter('hero', `<h1>${esc(c.hero.name)}</h1><p class="line">${esc(c.hero.line)}</p><p class="begin"><button type="button" id="listen">${SPEAKER}${esc(c.hero.sound)}</button><span>${esc(c.hero.hint)}</span></p>`, 'is-open')}
-${scene('bed', c.bed)}
-${scene('mind', c.mind)}
+${act('notes', c)}
+${act('pages', c)}
+${act('kit', c)}
+${act('gate', c)}
+${act('under', c)}
+${act('ship', c)}
+${act('rules', c)}
+${scene('stuck', c.stuck)}
+${scene('dream', c.dream)}
 ${chapter('crush', `<h2 class="unseen">${esc(c.crush.title)}</h2>`)}
-${chapter('purr', h2(c.purr.title) + `<button type="button" class="hint" id="pet">${esc(c.purr.hint)}</button>`)}
-${scene('desk', c.desk)}
-${problem('queue', c.cases[0], 0)}
-${problem('mail', c.cases[1], 1)}
-${problem('doors', c.cases[2], 2)}
-${problem('tower', c.cases[3], 3)}
-${scene('system', c.system)}
-${scene('sleep', c.sleep)}
-${chapter('end', `${h2(c.end.title)}${c.end.body ? `<p class="text">${esc(c.end.body)}</p>` : ''}<ul class="links"><li><a class="mail" href="mailto:${EMAIL}">${esc(c.end.write)}</a></li><li><a href="${work}">${esc(c.bar.work)}</a></li>${PROFILES.map((l) => `<li>${out(l)}</li>`).join('')}</ul>`, 'is-open')}
+${chapter('purr', h2(c.purr.title) + `<p class="text">${esc(c.purr.line)}</p><button type="button" class="hint" id="pet">${esc(c.purr.hint)}</button>`)}
+${act('records', c)}
+${act('board', c)}
+${scene('whole', c.whole)}
+${chapter('end', `${h2(c.end.title)}<p class="text">${esc(c.end.body)}</p>
+<form class="note" id="note"><label class="unseen" for="worry">${esc(c.end.label)}</label><input id="worry" name="worry" type="text" maxlength="90" autocomplete="off" enterkeyhint="send" placeholder="${esc(c.end.hint)}"><button type="submit">${esc(c.end.send)}</button></form>
+<ul class="links"><li><a class="mail" href="mailto:${EMAIL}">${esc(c.end.write)}</a></li><li><a href="${work}">${esc(c.bar.work)}</a></li>${PROFILES.map((l) => `<li>${out(l)}</li>`).join('')}</ul>`, 'is-open')}
 </main>
 <nav class="marks" aria-label="${esc(c.chapters)}"><ol>${c.stages.map((x, i) => `<li><a href="#${STAGES[i]}"><span><b>${esc(x.time)}</b> ${esc(x.name)}</span></a></li>`).join('')}</ol></nav>
 <p class="purring" id="purring" aria-hidden="true">${esc(c.purr.sound)}</p>
@@ -70,7 +85,7 @@ export function renderWork(c: Content, base: string) {
 <main>
 <section class="intro"><h1>${esc(w.heading)}</h1><p>${esc(w.intro)}</p></section>
 <section class="cases" id="cases"><header><h2>${esc(w.cases.heading)}</h2><p>${esc(w.cases.intro)}</p></header>
-${c.cases.map((k) => `<article><p class="said">${esc(k.tag)}</p><h3>${esc(k.work.name)}</h3><dl>${([['problem', w.cases.problem], ['done', w.cases.done], ['changed', w.cases.changed]] as const).map(([f, label]) => `<div><dt>${esc(label)}</dt><dd>${esc(k.work[f])}</dd></div>`).join('')}</dl></article>`).join('\n')}
+${w.cases.list.map((k) => `<article><p class="said">${esc(k.tag)}</p><h3>${esc(k.work.name)}</h3><p class="came">${esc(k.work.changed)}</p><dl>${FIELDS.filter((f) => k.work[f]).map((f) => `<div class="${f}"><dt>${esc(w.cases.labels[f])}</dt><dd>${esc(k.work[f]!)}</dd></div>`).join('')}</dl></article>`).join('\n')}
 </section>
 <section class="own" id="own"><h2>${esc(w.own.heading)}</h2><p>${esc(w.own.intro)}</p></section>
 ${piece('kfa', 'KFA Entertainment', w.studio, `<div class="torch"><img src="/media/kfa.webp" width="1440" height="900" alt="${esc(w.studio.alt)}"><img class="lit" src="/media/kfa-lit.webp" width="1440" height="900" alt=""></div>`)}

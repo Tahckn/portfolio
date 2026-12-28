@@ -1,7 +1,13 @@
+import type { Act } from '../world/chapters';
+
 export type Locale = 'tr' | 'en';
 
-/** One of the four problems: what people said about it, what the story tells, and what the work page adds. */
-export interface Case { tag: string; title: string; body: string; /** What the visitor can do about it, and what is said once it is done. */ fix: string; result: string; work: { name: string; problem: string; done: string; changed: string } }
+/** How a piece of work is told on the work page. `found` is what looking into it showed; `mine` is his share of a team's work; `tech` is for those who ask. */
+export interface Account { name: string; problem: string; found?: string; done: string; changed: string; mine?: string; tech: string }
+/** A chapter in which something gets done: what it was about, what the visitor can do about it, and what came of it. */
+export interface Deed { tag?: string; title: string; body: string; fix: string; result: string }
+/** A piece of work on the work page, with the sentence people used to say about it. */
+export interface Work { tag: string; work: Account }
 export interface Step { when: string; what: string; where: string; note?: string }
 export interface Link { label: string; href: string }
 
@@ -20,25 +26,29 @@ export interface Content {
   /** Marks on the right: when, and what. */
   stages: { time: string; name: string }[];
   hero: { name: string; line: string; sound: string; hint: string };
-  bed: Scene;
-  /** `thoughts` drift through the dark around the four problems. */
-  mind: Scene & { thoughts: string[] };
+  acts: Record<Act, Deed>;
+  /** The colours the slab can wear: name, tone, brighter tone. */
+  colours: [name: string, tone: string, lit: string][];
+  stuck: Scene;
+  /** `thoughts` drift through the dark; the first four are the loudest. */
+  dream: Scene & { thoughts: string[] };
   crush: Scene;
   /** `sound` is what Alice says, for those who watch in silence. */
-  purr: { title: string; sound: string; hint: string };
-  desk: Scene;
-  cases: [Case, Case, Case, Case];
-  system: Scene;
-  sleep: Scene;
-  /** `lit` is said when the visitor reaches the last window. */
-  end: { title: string; body: string; write: string; lit: string };
+  purr: { title: string; line: string; sound: string; hint: string };
+  whole: Scene;
+  /** The few words written on things. */
+  signs: { staff: string; customers: string; papers: string; vehicle: string };
+  /** What people said, four for each thing that gets built; the last of each four lies on top. */
+  notes: string[][];
+  /** The visitor's own note: `hint` stands on the empty sheet, `lit` is said when it has arrived, `subject` heads the mail. */
+  end: { title: string; body: string; label: string; hint: string; send: string; lit: string; subject: string; write: string };
   /** The work page stands apart from the story: its own copy, its own look. */
   work: {
     title: string;
     description: string;
     heading: string;
     intro: string;
-    cases: { heading: string; intro: string; problem: string; done: string; changed: string };
+    cases: { heading: string; intro: string; labels: Record<Exclude<keyof Account, 'name' | 'changed'>, string>; list: Work[] };
     own: { heading: string; intro: string };
     cv: { heading: string; steps: Step[]; toolsLabel: string; tools: string };
     studio: { line: string; body: string; alt: string; links: Link[] };

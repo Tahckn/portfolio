@@ -2,13 +2,12 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial,
   MeshStandardNodeMaterial, Path, PlaneGeometry, PointLight, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, type Object3D,
 } from 'three/webgpu';
-import { float, fract, hash, max, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, reflector, sin, step, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { float, fract, hash, max, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, reflector, sin, step, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { smoothstep } from './ease';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { felt, fiberAt, type Node } from './felt';
 import { mesh as sdfMesh, blend, capsule, carve, ellipsoid, roundBox, type Sdf } from './sdf';
 import { bake } from './bake';
-import { uCalm } from './grid';
 import { rng } from './math';
 
 /* The room, in metres. The window wall is at z = -2 and looks towards -z. */
@@ -32,8 +31,6 @@ const box = (w: number, h: number, d: number, r = 0.012) => new RoundedBoxGeomet
 
 export interface Room {
   group: Group;
-  /** 0: noise, 1: the plan. */
-  uPlan: ReturnType<typeof uniform>;
   /** Backlight of the monitor. */
   uScreen: ReturnType<typeof uniform>;
   uSteam: ReturnType<typeof uniform>;
@@ -52,7 +49,8 @@ export interface Room {
   jacket: Group;
 }
 
-export function buildRoom(mirror: boolean): Room {
+/** `pages` draws what is on the monitor. */
+export function buildRoom(mirror: boolean, pages: (at: Node) => Node): Room {
   const group = new Group();
   const add = <T extends Object3D>(o: T, x = 0, y = 0, z = 0, parent: Object3D = group) => { o.position.set(x, y, z); parent.add(o); return o; };
   const solid = (g: BufferGeometry, m: ConstructorParameters<typeof Mesh>[1], cast = true) => { const o = new Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
@@ -141,9 +139,9 @@ export function buildRoom(mirror: boolean): Room {
   add(solid(box(0.05, 0.035, 0.11, 0.01), steelBlack), 0.025, 0.36, -0.08, pc).rotation.y = -0.5;
   add(solid(new CylinderGeometry(0.036, 0.036, 0.014, 20), steelBlack), 0.05, 0.007, -0.13, pc);
   add(solid(box(0.4, 0.014, 0.03, 0.006), steelBlack), 0, 0.592, 0.03, pc);
-  const uPlan = uniform(0), uScreen = uniform(1), uCall = uniform(0);
+  const uScreen = uniform(1), uCall = uniform(0);
   const screenMat = new MeshBasicNodeMaterial();
-  screenMat.colorNode = screenGraph(uPlan, uScreen, uCall);
+  screenMat.colorNode = screenGraph(pages, uScreen, uCall);
   const screen = add(new Mesh(new PlaneGeometry(0.73, 0.42), screenMat), 0, 0.36, 0.0235, pc);
   add(pc, -0.62, DESK.y, -1.58).rotation.y = 0.2;
   const keys = new Group();
@@ -220,7 +218,8 @@ export function buildRoom(mirror: boolean): Room {
   const bedLampGlow = felt('#3a2a18', { scale: 4, double: true });
   const bedShade = add(solid(new CylinderGeometry(0.06, 0.1, 0.13, 24, 1, true), bedLampGlow, false), BESIDE.x + 0.08, BESIDE.y + 0.25, BESIDE.z - 0.08);
   const bedLamp = new PointLight('#ffb060', 0, 7, 1.5);
-  add(bedLamp, BESIDE.x + 0.04, BESIDE.y + 0.27, BESIDE.z - 0.02);
+  // Like the desk lamp it stays outside the group: hiding a light rebuilds every shader.
+  bedLamp.position.set(BESIDE.x + 0.04, BESIDE.y + 0.27, BESIDE.z - 0.02);
   const phone = new Group();
   add(solid(box(0.078, 0.009, 0.16, 0.004), dark), 0, 0.005, 0, phone);
   const uPhone = uniform(0), phoneMat = new MeshBasicNodeMaterial();
@@ -327,7 +326,7 @@ export function buildRoom(mirror: boolean): Room {
   bake(mug, []);
 
   return {
-    group, uPlan, uScreen, uCall, uPhone, uSteam, lamp, lampGlow, bedLamp, bedLampGlow, mug, steam, chair, jacket,
+    group, uScreen, uCall, uPhone, uSteam, lamp, lampGlow, bedLamp, bedLampGlow, mug, steam, chair, jacket,
   };
 }
 
@@ -338,11 +337,11 @@ class RoundedPlate extends LatheGeometry {
   }
 }
 
-/** The monitor: the plan everything is worked out on, and beside it the people it is worked out with. */
-function screenGraph(plan: Node, light: Node, call: Node): Node {
+/** The monitor: what he is working on, and beside it the people he works with. */
+function screenGraph(pages: (at: Node) => Node, light: Node, call: Node): Node {
   const u: Node = uv(), split = mix(float(1.02), float(0.7), call);
   const at = vec2(u.x.div(split), u.y);
-  return mix(cityPlan(plan, at), people(vec2(u.x.sub(split).div(0.3), u.y)), step(split, u.x)).mul(light).add(vec3(0.002, 0.004, 0.005));
+  return mix(pages(at), people(vec2(u.x.sub(split).div(0.3), u.y)), step(split, u.x)).mul(light).add(vec3(0.002, 0.004, 0.005));
 }
 
 /** Three people on a call, one above the other; whoever is talking has a lit frame. */
@@ -360,41 +359,3 @@ function people(u: Node): Node {
 }
 
 /** Four areas, what joins them, and which of them are settled. */
-function cityPlan(plan: Node, u: Node): Node {
-  const p: Node = u.mul(vec2(1.74, 1)), live: Node = uCalm;
-  const desk: Node = vec2(0.87, 0.07);
-  const spots: [Node, Node][] = [[vec2(1.0, 0.5), live.x], [vec2(1.42, 0.42), live.y], [vec2(0.87, 0.86), live.z], [vec2(0.36, 0.44), live.w]];
-  const line = (a: Node, b: Node): [Node, Node] => { const ab = b.sub(a), k = p.sub(a).dot(ab).div(ab.dot(ab)).clamp(0, 1); return [p.sub(a.add(ab.mul(k))).length(), k]; };
-
-  // Buildings, coloured by the district they are in.
-  const grid: Node = p.mul(vec2(15, 15)), cell: Node = grid.floor(), f: Node = fract(grid);
-  const mid: Node = cell.add(0.5).div(15);
-  const plot = step(0.14, f.x).mul(step(f.x, 0.86)).mul(step(0.14, f.y)).mul(step(f.y, 0.86)).mul(step(0.22, hash(cell.x.add(cell.y.mul(29)).add(70)))).mul(step(0.17, mid.y));
-  const north = step(0.7, mid.y), centre = step(mid.x.sub(1).abs(), 0.14).mul(north.oneMinus()), east = step(1.14, mid.x).mul(north.oneMinus());
-  const west = north.oneMinus().mul(centre.oneMinus()).mul(east.oneMinus());
-  const power = live.dot(vec4(centre, east, north, west));
-  const tone = hash(cell.x.mul(3).add(cell.y.mul(17)).add(11)).mul(0.5).add(0.5);
-  let col: Node = mix(vec3(0.02, 0.15, 0.15), vec3(1, 0.42, 0.1).mul(0.85), power).mul(plot).mul(tone);
-  // The avenue.
-  const road = smoothstep(float(0.018), float(0.012), p.x.sub(1).abs()).mul(step(0.12, p.y)).mul(step(p.y, 0.98));
-  col = mix(col, mix(vec3(0.5, 0.03, 0.02), vec3(1, 0.75, 0.45), live.x).mul(step(0.4, fract(p.y.mul(16).sub(time.mul(live.x))))).mul(0.8), road);
-  // Cables and masts.
-  for (const [at, on] of spots) {
-    const [d, k] = line(desk, at);
-    const pulse = fract(k.mul(2).sub(time.mul(0.7))).pow(8).mul(on);
-    const ink = mix(vec3(0.12, 0.75, 0.7), vec3(1, 0.55, 0.18).mul(1.5), on).add(pulse);
-    col = mix(col, ink, smoothstep(float(0.012), float(0.006), d));
-    const r: Node = p.sub(at).length();
-    col = mix(col, ink.mul(1.25), smoothstep(float(0.036), float(0.03), r).mul(max(smoothstep(float(0.018), float(0.023), r), on)));
-  }
-  // The ring between the masts closes once the last district is on.
-  const all = live.x.mul(live.y).mul(live.z).mul(live.w);
-  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]] as const) {
-    const [d] = line(spots[a]![0], spots[b]![0]);
-    col = mix(col, vec3(1, 0.62, 0.25), smoothstep(float(0.008), float(0.004), d).mul(all));
-  }
-  col = mix(col, vec3(1, 0.9, 0.75), smoothstep(float(0.04), float(0.034), p.sub(desk).length()));
-  const reach = plan.mul(1.4), away: Node = p.sub(desk).length();
-  const drawn = step(away, reach), edge = smoothstep(float(0.05), float(0), away.sub(reach).abs()).mul(step(plan, 0.99));
-  return col.mul(drawn).add(vec3(0.004, 0.022, 0.026)).add(vec3(0.2, 0.95, 0.85).mul(edge));
-}
