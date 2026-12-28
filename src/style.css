@@ -52,6 +52,9 @@ a { color: inherit; }
 #world { position: fixed; inset: 0; width: 100vw; height: 100lvh; display: block; }
 .shade, .mist { position: fixed; inset: 0; opacity: 0; pointer-events: none; will-change: opacity; }
 /* The dark gathers behind the words: from the corner outdoors, from the left wall indoors. */
+/* Where the ship lies right behind the words it is hushed a little more. */
+.shade::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; background: linear-gradient(90deg, rgb(3 9 12 / 0.92) 0%, rgb(3 9 12 / 0.86) 25%, rgb(3 9 12 / 0.42) 36%, transparent 48%); }
+:root:is([data-chapter='stuck'], [data-chapter='records'], [data-chapter='board']) .shade::after { opacity: 1; }
 .mist { background: radial-gradient(74% 105% at 0% 100%, rgb(3 8 11 / 0.94) 0%, rgb(3 8 11 / 0.8) 40%, transparent 78%); }
 .shade { background: linear-gradient(180deg, rgb(3 9 12 / 0.78) 0%, transparent 15%), linear-gradient(90deg, rgb(3 9 12 / 0.95) 0%, rgb(3 9 12 / 0.88) 22%, rgb(3 9 12 / 0.56) 34%, transparent 51%); }
 
@@ -112,8 +115,8 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .swatches button { width: 4.2rem; height: 2.75rem; border-radius: 99px; background: var(--c); border: 3px solid transparent; background-clip: padding-box; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent); transition: scale 0.2s, box-shadow 0.2s; }
 .swatches button:hover { scale: 1.06; box-shadow: 0 0 0 3px var(--c); }
 /* What it is made with: quiet, for those who can read it. */
-.made { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.95rem; margin-top: 1.25rem; padding-top: 0.95rem; border-top: 1px solid rgb(242 235 221 / 0.16); font-size: 0.86rem; font-weight: 500; line-height: 1.2; color: rgb(242 235 221 / 0.74); }
-.made li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.made { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.68rem; margin-top: 1.25rem; padding-top: 0.95rem; border-top: 1px solid rgb(242 235 221 / 0.16); font-size: 0.86rem; font-weight: 500; line-height: 1.2; color: rgb(242 235 221 / 0.74); }
+.made li { display: inline-flex; align-items: center; gap: 0.32rem; }
 .made svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -172,6 +175,7 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 /* Small screens: the scene keeps the top, words take the bottom. ------------------ */
 @media (max-width: 760px), (max-aspect-ratio: 5/4) {
   .mist { background: linear-gradient(0deg, rgb(3 8 11 / 0.95) 0%, rgb(3 8 11 / 0.84) 30%, rgb(3 8 11 / 0.45) 46%, transparent 62%); }
+  .shade::after { display: none; }
   .shade { background: linear-gradient(180deg, rgb(3 9 12 / 0.7) 0%, transparent 13%), linear-gradient(0deg, rgb(3 9 12 / 0.97) 0%, rgb(3 9 12 / 0.94) 38%, rgb(3 9 12 / 0.72) 50%, transparent 66%); }
   .js:not(.plain) .panel { top: auto; bottom: calc(1.6rem + env(safe-area-inset-bottom)); translate: none; width: auto; right: var(--edge); max-width: 34rem; }
   .js:not(.plain) :is(.is-open, .is-act) .panel { width: auto; }
@@ -180,6 +184,9 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
   h2, .is-act h2 { font-size: clamp(2.1rem, 9.4vw, 3.2rem); }
   h1 { font-size: clamp(4.2rem, 23vw, 9rem); }
   .hint { margin-top: 0.8rem; }
+  .result { max-width: 24rem; }
+  .turn { margin-top: 1rem; }
+  .made { margin-top: 0.95rem; padding-top: 0.75rem; }
   .bar { padding-block: 0.6rem; }
   .tools > * { padding: 0 0.7rem; }
   .marks { right: 0; top: 36%; }
