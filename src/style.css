@@ -112,8 +112,8 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .swatches button { width: 4.2rem; height: 2.75rem; border-radius: 99px; background: var(--c); border: 3px solid transparent; background-clip: padding-box; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent); transition: scale 0.2s, box-shadow 0.2s; }
 .swatches button:hover { scale: 1.06; box-shadow: 0 0 0 3px var(--c); }
 /* What it is made with: quiet, for those who can read it. */
-.made { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.95rem; margin-top: 1.25rem; padding-top: 0.95rem; border-top: 1px solid rgb(242 235 221 / 0.16); font-size: 0.86rem; font-weight: 500; line-height: 1.2; color: rgb(242 235 221 / 0.74); }
-.made li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.made { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.68rem; margin-top: 1.25rem; padding-top: 0.95rem; border-top: 1px solid rgb(242 235 221 / 0.16); font-size: 0.86rem; font-weight: 500; line-height: 1.2; color: rgb(242 235 221 / 0.74); }
+.made li { display: inline-flex; align-items: center; gap: 0.32rem; }
 .made svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

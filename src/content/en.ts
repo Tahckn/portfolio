@@ -44,10 +44,10 @@ export const en: Content = {
     gate: {
       tag: 'which password was it?',
       title: 'I moved login and permissions to new infrastructure.',
-      body: 'The screens moved to the new login in October 2025. Who can open what is now settled in one place.',
+      body: 'The screens moved to a new login and a new permission system in October 2025. Who can open what is now settled in one place.',
       fix: 'Change the door',
       result: 'In November I deleted the old login program.',
-      made: ['cognito', 'gateway', 'lambda'],
+      made: ['cognito', 'permit', 'gateway', 'lambda'],
     },
     under: {
       tag: 'let’s not touch that',
@@ -163,7 +163,7 @@ export const en: Content = {
             done: 'First we put the code for all the screens in one place. Then we moved login and permissions to a new system and put an identity check on the single door that web and mobile apps go through. Behind them, while the work kept flowing, we built 7 services from scratch and put them to use.',
             changed: 'Logging in once is enough. Updating one program leaves the others alone. When a new company joins the group, it gets its own screens from parts we already have.',
             mine: 'I brought the web apps together, moved login and permissions over, and wrote the check at the door. I planned the move to services, and we built them as a team of 8; I am the main developer of the transport service.',
-            tech: 'Monorepo, monolith to microservices, single API gateway, Amazon Cognito, React, NestJS, Django, AWS',
+            tech: 'Monorepo, monolith to microservices, single API gateway, Amazon Cognito, Permit.io, React, NestJS, Django, AWS',
           },
         },
         {

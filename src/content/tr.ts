@@ -44,10 +44,10 @@ export const tr: Content = {
     gate: {
       tag: 'hangi şifreydi?',
       title: 'Girişi ve yetkiyi yeni altyapıya taşıdım.',
-      body: 'Ekranlar Ekim 2025’te yeni girişe geçti. Kimin neyi açabileceği artık tek yerden belli oluyor.',
+      body: 'Ekranlar Ekim 2025’te yeni girişe ve yeni yetki sistemine geçti. Kimin neyi açabileceği artık tek yerden belli oluyor.',
       fix: 'Kapıyı değiştirin',
       result: 'Kasımda eski giriş programını sildim.',
-      made: ['cognito', 'gateway', 'lambda'],
+      made: ['cognito', 'permit', 'gateway', 'lambda'],
     },
     under: {
       tag: 'buna dokunmayalım',
@@ -163,7 +163,7 @@ export const tr: Content = {
             done: 'Önce ekranların kodunu tek yerde topladık. Sonra girişi ve yetkiyi yeni sisteme taşıdık, web ve mobil uygulamaların geçtiği tek kapıya kimlik kontrolü koyduk. Arkada da, iş akmaya devam ederken 7 servisi sıfırdan kurup kullanıma aldık.',
             changed: 'Bir kere giriş yapmak yetiyor. Bir programı güncellerken öbürlerine dokunmuyoruz. Şirketler grubumuza yeni biri katılınca hazır parçalarla kendi ekranını alıyor.',
             mine: 'Web uygulamalarını tek yerde ben topladım, giriş ve yetki geçişini ben yaptım, kapıdaki kontrolü ben yazdım. Servislere geçişi planladım, 8 kişilik ekiple birlikte kurduk; taşıma servisinin ana geliştiricisi benim.',
-            tech: 'Monorepo, monolitten mikroservislere geçiş, tek API gateway, Amazon Cognito, React, NestJS, Django, AWS',
+            tech: 'Monorepo, monolitten mikroservislere geçiş, tek API gateway, Amazon Cognito, Permit.io, React, NestJS, Django, AWS',
           },
         },
         {
