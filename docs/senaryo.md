@@ -11,7 +11,7 @@ Sitenin hikâyesi. Metinlerin güncel hali `src/content/tr.ts` ve `en.ts` içind
 2. **Levha ne olduğunu söyler.** Kalıptan çıkan düğme ve değişen kapı, sonraki bölümlerde de aynen görünür. “Hepsi aynı sistemin üstünde duruyor” cümlesi bunu açıkça bağlar.
 3. **Site de değişir.** Kalıptan önce sayfanın kendi düğmeleri de renksizdir. Ziyaretçinin seçtiği renk hem levhaya hem siteye geçer ve sona kadar kalır.
 4. **İşi el yapar.** Koyu kollu el Taha'nındır. Açık kollu el ekip arkadaşınındır ve yalnız onun gerçekten yaptığı yerde görünür. Sonuç cümlesi ancak iş bitince çıkar.
-5. **Alttaki değişirken üstteki çalışır.** Eski bloklar değişirken Alice levhanın üstünde uyur. Bir eski blok sona kadar kalır, çünkü geçiş bitmedi.
+5. **Alttaki değişirken üstteki çalışır.** Eski bloklar değişirken Alice levhanın üstünde uyur. Bir eski blok sona kadar kalır; metin bundan söz etmez.
 6. **Tek soru: “Bu iş kimde?”** Takılan iş geceye taşınır, kâbus yalnız bu soruyla dolar, ertesi gün kayıtlardan ekran çıkar. Bekleyen günler masalarda birikir ve aynı taşlar panoya dizilir.
 7. **Her mekân ya da mevsim değişimi bir göz kırpmadır.** Alice de yalnız kimse bakmazken yer değiştirir. Sorunu çözmez, gürültüyü keser.
 8. **Hikâye tek ışıklı pencereden girer, aynı pencereden çıkar.** O pencere son karede okuyandır.
@@ -44,5 +44,6 @@ Sahnedeki nesne metindeki şeyin kendisi olmalıdır: gemi anlatılıyorsa masad
 ## Ben ve ekip
 
 - **“Ben”:** analiz, karar, plan ve kendi yazdığım kod.
-- **“Ekibimle … kurduk”:** birlikte yapılan her şey. Ekip 8 kişi; sayı ve tarihler CV'den gelir.
+- **“Ekiple … kurduk”:** birlikte yapılan her şey. “Ekibim” denmez, ekip kimsenin değil. Ekip 8 kişi; sayı ve tarihler CV'den gelir.
+- Mimari anlatılırken vurgu, altta çalışma yapılırken üstte işin akmaya devam etmesindedir.
 - Tek bir kişiye “o yaptı” diye atıf yapılmaz, birlikte yapılan iş de “ben yaptım” diye yazılmaz.
