@@ -161,8 +161,8 @@ function relay(papers: string, vehicle: string): Problem {
     from.set([a[0], a[1], rand(), i], i * 4);
     to.set([b[0], b[1], rand(), rand()], i * 4);
   }
-  const g = many(new BoxGeometry(0.115, 0.009, 0.082), n, { from: [from, 4], to: [to, 4] });
-  const A: Node = attribute('from', 'vec4'), B: Node = attribute('to', 'vec4');
+  const g = many(new BoxGeometry(0.115, 0.009, 0.082), n, { origin: [from, 4], goal: [to, 4] });
+  const A: Node = attribute('origin', 'vec4'), B: Node = attribute('goal', 'vec4');
   const dropped = A.w.mod(5).lessThan(2).select(1, 0), hop = fract(A.z.add(time.mul(B.z.mul(0.08).add(0.13))));
   const across = smoothstep(float(0.12), float(0.88), hop);
   const height: Node = sin(across.mul(Math.PI)).mul(B.w.mul(0.3).add(0.16)).add(TOP + 0.03);
@@ -252,21 +252,19 @@ function relay(papers: string, vehicle: string): Problem {
   };
 }
 
-/** The steps a piece of work goes through, from the ground up: the names they are called by. */
-const STEPS = ['ask', 'plan', 'build', 'verify', 'document', 'close', 'test'];
 const STOREY = 0.108, FRONT = 0.42;
 /**
  * Every floor turned its own way; then a line of light runs up beside them and they swing round to meet it. Each floor
  * turns out to be a step, and a card climbs past them, one after the other, the way a piece of work does.
  */
-function tower(): Problem {
-  const group = new Group(), solve = uniform(0), at = uniform(-1), s: Node = solve, n = STEPS.length;
+function tower(steps: string[]): Problem {
+  const group = new Group(), solve = uniform(0), at = uniform(-1), told = uniform(1), s: Node = solve, n = steps.length;
   plate(group, 0.8, 0.8);
   const c = document.createElement('canvas'), pen = c.getContext('2d')!;
   c.width = 512; c.height = 128 * n;
   pen.fillStyle = '#000'; pen.fillRect(0, 0, c.width, c.height);
   pen.fillStyle = '#fff'; pen.font = '700 104px "Handjet Variable", sans-serif'; pen.textBaseline = 'middle'; pen.textAlign = 'left';
-  STEPS.forEach((step, k) => pen.fillText(step, 44, (n - 1 - k) * 128 + 68));
+  steps.forEach((step, k) => pen.fillText(step, 44, (n - 1 - k) * 128 + 68));
   const sheet = new CanvasTexture(c); sheet.anisotropy = 8;
 
   const level = new Float32Array(n);
@@ -280,7 +278,7 @@ function tower(): Problem {
   const p: Node = positionGeometry, u: Node = uv(), front = step(0.5, normalLocal.z), side = step(normalLocal.y.abs(), 0.5).mul(front.oneMinus());
   const pane = step(0.25, fract(p.x.add(p.z).mul(16))).mul(step(p.y.abs(), 0.017)).mul(step(0.4, hash(p.x.add(p.z).mul(16).floor().add(floor.mul(31)).add(300))));
   // The name is only there once the floor has found its place.
-  const word = texture(sheet, vec2(u.x, floor.add(u.y).div(n))).r.mul(front).mul(smoothstep(float(0.7), float(1), calm));
+  const word = texture(sheet, vec2(u.x, floor.add(u.y).div(n))).r.mul(front).mul(smoothstep(float(0.7), float(1), calm)).mul(told);
   const inset = step(u.x.sub(0.5).abs(), 0.478).mul(step(u.y.sub(0.5).abs(), 0.4)).mul(front);
   const wall = mix(vec3(0.2, 0.24, 0.27), vec3(0.36, 0.32, 0.27), calm), plaque = mix(vec3(0.03, 0.05, 0.055), (uAccent as Node).mul(0.85), now);
   const windows = mix(vec3(0.3, 0.55, 0.9).mul(sin(time.mul(7).add(floor.mul(9))).mul(0.4).add(0.6)), WARM.mul(0.7), calm).mul(pane);
@@ -309,6 +307,8 @@ function tower(): Problem {
   return {
     group, solve,
     pose(v, t, _c, near) {
+      // Half cut off at the edge of somebody else's chapter, the names would only be in the way.
+      told.value = near;
       const k = smooth(clamp(v * 2.4)), gone = smooth(clamp(v * 5 - 4));
       rule.scale.y = Math.max(k * STOREY * n, 0.001); rule.scale.x = rule.scale.z = 1 - gone; rule.visible = k > 0.01 && gone < 0.99;
       // A breath on every step, a short hop to the next, and a pause before the next piece of work comes in.
@@ -327,8 +327,8 @@ function tower(): Problem {
 export class Problems {
   readonly group = new Group();
   readonly all: Problem[];
-  constructor(papers: string, vehicle: string) {
-    this.all = [queue(), tower(), relay(papers, vehicle)];
+  constructor(papers: string, vehicle: string, steps: string[]) {
+    this.all = [queue(), tower(steps), relay(papers, vehicle)];
     for (const p of this.all) {
       const hit = (p.hit = new Mesh(new BoxGeometry(1.05, 1.1, 0.95), new MeshBasicNodeMaterial()));
       hit.position.y = 0.5;

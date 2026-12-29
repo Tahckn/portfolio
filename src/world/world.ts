@@ -11,14 +11,15 @@ import { uCalm, uEvening, uRoll } from './grid';
 import { Hand } from './hand';
 import { buildLandscape } from './landscape';
 import { clamp, damp, glide, lerp, pulse, ramp, rng, smooth, track, wobble } from './math';
-import { ACT_AT, ACTS, type Act } from './chapters';
+import { ACT_AT, ACTS, CHAPTERS, GROUPS, type Act } from './chapters';
+import { Links } from './links';
 import { Letter, Notes } from './notes';
 import { DIE, GATE, OLD, Platform, SLAB, turnOf, uAccent, type Signs } from './platform';
 import { Problems, uFear } from './problems';
 import { buildRoom, COFFEE, DESK, SEAT, type Room } from './room';
 import { uDawn, uDay, uGlow, uMoon, uNight, uSkyLow, uSkyTop, uTouch, uWind } from './sky';
 import {
-  ALICE, ARRIVE, CALL, CALM, CEILING, CHAIR, CHAOS, DREAM_Y, EVENING, FLASH, GIANTS, LEAN, LIDS, MOODS, OUT, POINTER_FROM, PURR, SHADE, SHOTS, shotAt, SOLVE, SPOTS, SUNK, TALL_BACK, TALL_X, TO_WINDOW, type Stand,
+  ALICE, ARRIVE, CALL, CALM, CEILING, CHAIR, CHAOS, DOCK, DREAM_Y, EVENING, FLASH, GIANTS, LAID, LEAN, LIDS, MOODS, OUT, POINTER_FROM, PURR, SHADE, SHOTS, shotAt, SOLVE, SPOTS, SUNK, TALL_BACK, TALL_X, TO_WINDOW, WALL, type Stand,
 } from './story';
 import { Taha } from './taha';
 
@@ -27,9 +28,11 @@ export interface WorldOptions {
   /** What goes round in a head at night; the first four are the loudest. */
   thoughts: string[];
   /** The few words that are written on things. */
-  signs: Signs & { papers: string; vehicle: string };
+  signs: Signs & { papers: string; vehicle: string; steps: string[]; outside: string[] };
   /** What people said: four sheets for each thing that gets built. And what the last sheet says before it is written on. */
   notes: string[][];
+  /** What is written across the back of all of them. */
+  cause: string[];
   blank: string;
   small: boolean;
   still: boolean;
@@ -71,6 +74,7 @@ export class World {
   private letter!: Letter;
   private lit = new Vector3();
   private problems!: Problems;
+  private links!: Links;
   private thoughts: { mesh: Mesh; home: Vector3; over: Vector3; big: boolean; seed: number; uSeen: { value: number }; spare: boolean; born: number; off: Vector2 }[] = [];
   /** What the visitor has done in each act, on top of what scrolling does. */
   private touched = ACTS.map(() => 0);
@@ -125,7 +129,7 @@ export class World {
       () => { this.platform = new Platform(o.signs); this.room = buildRoom(q.mirror, this.platform.picture); scene.add(this.platform.group, this.room.group, this.room.lamp, this.room.bedLamp); },
       () => { this.alice = new Alice({ layers: q.layers, cell: q.cell }); scene.add(this.alice.group); this.hand = new Hand(q.nap); this.mate = new Hand(q.nap, '#8b9aa0', -1); scene.add(this.hand.group, this.mate.group); },
       () => { this.taha = new Taha({ layers: q.nap }); this.taha.group.position.set(SEAT[0], 0, SEAT[2]); scene.add(this.taha.group); this.room.chair.rotation.y = Math.PI; },
-      () => { this.problems = new Problems(o.signs.papers, o.signs.vehicle); this.notes = new Notes(o.notes, SPOTS.map(([x, y, z], i) => new Vector3(x, y + [0.03, 0.12, 0.08][i]!, z))); this.letter = new Letter(o.blank); scene.add(this.problems.group, this.notes.group, this.letter.mesh); },
+      () => { this.problems = new Problems(o.signs.papers, o.signs.vehicle, o.signs.steps); this.notes = new Notes(o.notes, o.cause, SPOTS.map(([x, y, z], i) => new Vector3(x, y + [0.03, 0.12, 0.08][i]!, z))); this.letter = new Letter(o.blank); this.links = new Links(o.signs.outside); scene.add(this.problems.group, this.links.group, this.notes.group, this.letter.mesh); },
       () => {
         this.buildThoughts();
       },
@@ -156,10 +160,10 @@ export class World {
     // Compile everything and draw it once up front, so nothing hitches mid-scroll.
     this.pose(0, 0.016, 0, true);
     const culled: Object3D[] = [];
-    for (const x of [this.room.group, this.taha.group, this.alice.group, this.hand.group, this.mate.group, this.platform.group, this.notes.group, this.letter.mesh, this.land.group, this.land.dream, this.land.visitor.group, this.problems.group, ...this.thoughts.map((w) => w.mesh)]) x.visible = true;
+    for (const x of [this.room.group, this.taha.group, this.alice.group, this.hand.group, this.mate.group, this.platform.group, this.notes.group, this.letter.mesh, this.land.group, this.land.dream, this.land.visitor.group, this.problems.group, this.links.group, ...this.thoughts.map((w) => w.mesh)]) x.visible = true;
     sun.shadow.autoUpdate = true;
     // Things that only turn up later have to be ready as well; the boxes that catch the pointer never show.
-    const boxes = new Set<Object3D>([this.platform.hit, this.notes.hit, this.alice.hit, this.land.visitor.hit, ...this.problems.all.map((p) => p.hit!)]), waiting: Object3D[] = [];
+    const boxes = new Set<Object3D>([this.platform.hit, this.notes.hit, this.notes.face, this.alice.hit, this.links.hit, this.land.visitor.hit, ...this.problems.all.map((p) => p.hit!)]), waiting: Object3D[] = [];
     scene.traverse((x) => {
       if (x.frustumCulled) { x.frustumCulled = false; culled.push(x); }
       if (!x.visible && !boxes.has(x)) { x.visible = true; waiting.push(x); }
@@ -170,7 +174,7 @@ export class World {
     for (const x of culled) x.frustumCulled = true;
     for (const x of waiting) x.visible = false;
     // One frame of each place, so that the first visit to it does not cost one later.
-    for (const b of [1.1, 3.1, 5.1, 9.6, 11.2, 13.2, 15, 0]) { this.pose(b, 0.016, 0, true); this.render(); }
+    for (const b of [1.1, 2.1, 4.1, 6.1, 7.2, 11.1, 12.2, 14.2, 16, 0]) { this.pose(b, 0.016, 0, true); this.render(); }
     progress(1);
   }
 
@@ -234,7 +238,7 @@ export class World {
     this.applySize();
     this.camera.aspect = w / h;
     const last = this.land?.visitor;
-    if (last) last.group.position.set(w / h < 0.9 ? 1.0 : 3.5, (w / h < 0.9 ? 2.9 : 1.3) - last.top, -14);
+    if (last) last.group.position.set(w / h < 0.9 ? 1.0 : 3.5, (w / h < 0.9 ? 3.5 : 1.3) - last.top, -14);
   }
   private placed = false;
   private width = 1;
@@ -283,7 +287,7 @@ export class World {
   /** How much has been done. */
   get done() { return this.solving.filter((v) => v > 0.8).length; }
   /** What will not leave him alone until it is dealt with. */
-  get nag(): 'phone' | null { return this.beat > 7.72 && this.beat < 8.2 ? 'phone' : null; }
+  get nag(): 'phone' | null { return this.beat > 9.72 && this.beat < 10.2 ? 'phone' : null; }
   /** Whether the visitor or the scroll has begun with one of them. */
   started(i: number) { return this.reached[i]! > 0.02; }
   /** His hands are moving. */
@@ -295,15 +299,15 @@ export class World {
     this.ray.setFromCamera(this.pointer, this.camera);
     return this.ray.intersectObject(o, false)[0];
   }
-  private overAlice() { return this.beat > 2 && this.beat < 14.3 && (atDesk(this.beat) || this.beat > 10.9) && this.alice.group.visible && !!this.hits(this.alice.hit); }
+  private overAlice() { return this.beat > 3 && this.beat < 15.3 && (atDesk(this.beat) || this.beat > 11.9) && this.alice.group.visible && !!this.hits(this.alice.hit); }
   /** The act whose things are under the pointer, while its own chapter is on. */
   private overAct() {
     const i = ACT_AT.indexOf(Math.round(this.beat));
     if (!this.hasPointer || i < 0 || Math.abs(this.beat - ACT_AT[i]!) > 0.42) return -1;
-    return this.hits(i === 0 ? this.notes.hit : MODEL[ACTS[i]!] === undefined ? this.platform.hit : this.problems.all[MODEL[ACTS[i]!]!]!.hit!) ? i : -1;
+    return this.hits(ACTS[i] === 'notes' ? this.notes.hit : ACTS[i] === 'root' ? this.notes.face : ACTS[i] === 'link' ? this.links.hit : MODEL[ACTS[i]!] === undefined ? this.platform.hit : this.problems.all[MODEL[ACTS[i]!]!]!.hit!) ? i : -1;
   }
   private overThought() {
-    if (!this.hasPointer || !isDream(this.beat) || this.beat < 8.6 || this.beat > 10.4) return undefined;
+    if (!this.hasPointer || !isDream(this.beat) || this.beat < 10.54 || this.beat > 11.45) return undefined;
     return this.thoughts.find(({ mesh, uSeen }) => mesh.visible && uSeen.value > 0.25 && !!this.hits(mesh));
   }
   /** Pushing a thought away only ever gives you two more. */
@@ -321,7 +325,7 @@ export class World {
     from.off.y += 0.9;
     return true;
   }
-  private overWindow() { return this.beat > 14.72 && this.hasPointer && !!this.hits(this.land.visitor.hit); }
+  private overWindow() { return this.beat > 15.72 && this.hasPointer && !!this.hits(this.land.visitor.hit); }
 
   /** Moves straight to a point of the story. */
   jump(beat: number) {
@@ -396,9 +400,10 @@ export class World {
     if (!inside) this.hand.group.visible = false;
     if (!desk) this.mate.group.visible = false;
     this.taha.group.visible = this.platform.group.visible = desk;
-    if (b < 1.53) this.platform.group.visible = false;
+    if (b < 2.52) this.platform.group.visible = false;
     this.notes.group.visible = b < 0.6 || desk;
     this.problems.group.visible = dream || (desk && b > ARRIVE[0]![0]);
+    this.links.group.visible = desk && b > 6.5;
     this.land.group.visible = !dream;
     this.land.dream.visible = dream;
     this.land.visitor.group.visible = b < 0.62 || b > POINTER_FROM - 0.05;
@@ -479,12 +484,12 @@ export class World {
     const flash = c < 1 ? Math.sin(c * Math.PI * 2) ** 2 : 0;
     const dream = isDream(b);
     uFear.value = dream ? 1 : 0;
-    this.uDread.value = dream ? ramp(b, 9.6, 10.4) * (0.35 + 0.65 * (this.o.still ? 0.5 : Math.sin(t * 5.2) ** 4)) : 0;
+    this.uDread.value = dream ? ramp(b, 11.04, 11.45) * (0.35 + 0.65 * (this.o.still ? 0.5 : Math.sin(t * 5.2) ** 4)) : 0;
     this.uLids.value = track(LIDS, b);
     this.uFlash.value = track(FLASH, b);
     if (dream) {
       const eye = this.camera.position;
-      this.ember.color.set(b > 9.7 && t % 4.8 > 2.4 ? '#ff3a28' : '#5fa4ff');
+      this.ember.color.set(b > 11.09 && t % 4.8 > 2.4 ? '#ff3a28' : '#5fa4ff');
       this.ember.position.set(eye.x + 1.5, eye.y + 1.6, eye.z - 3.5);
       this.ember.distance = 40; this.ember.decay = 1.1;
       this.ember.intensity = 2.5 + flash * 13 * (0.4 + chaos);
@@ -493,7 +498,7 @@ export class World {
     this.room.lampGlow.emissive.set('#ff9a45').multiplyScalar(n('lamp') * 0.42);
     this.room.bedLamp.intensity = n('bed') * 1.1;
     this.room.bedLampGlow.emissive.set('#ff9a45').multiplyScalar(n('bed') * 0.55);
-    this.room.uPhone.value = b > 8.24 && b < 8.46 ? ramp(b, 8.33, 8.38) * flash : 0;
+    this.room.uPhone.value = b > 10.24 && b < 10.46 ? ramp(b, 10.33, 10.38) * flash : 0;
     this.room.uScreen.value = Math.min(n('screen'), 1.15);
     this.room.uSteam.value = atDesk(b) ? 0.8 : 0;
   }
@@ -510,7 +515,7 @@ export class World {
     const cameraNow = this.camera, still = this.o.still;
     this.aim.x = damp(this.aim.x, this.hasPointer && !still ? this.pointer.x : 0, 3.2, dt);
     this.aim.y = damp(this.aim.y, this.hasPointer && !still ? this.pointer.y : 0, 3.2, dt);
-    const near = place === 'desk' || b > 10.4 ? 0.5 : 1;
+    const near = place === 'desk' || b > 11.48 ? 0.5 : 1;
     // Breath in bed, unease in the dream.
     const chaos = this.chaos, breath = still ? 0 : Math.sin(t * (place === 'dream' ? 2.6 : 1.1)) * (place === 'bed' ? 0.006 : 0.003);
     const shake = still ? 0 : chaos * chaos * 0.1;
@@ -541,20 +546,20 @@ export class World {
     s.heading = cue.h;
     s.asleep = cue.asleep;
     this.alice.tie.visible = cue.asleep || !atDesk(b);
-    this.alice.uBright.value = atDesk(b) ? lerp(0.42, 0.8, Math.max(ramp(b, 13.45, 13.8), b < 2.5 ? 0.5 : 0)) : 1;
+    this.alice.uBright.value = atDesk(b) ? lerp(0.42, 0.8, Math.max(ramp(b, 14.45, 14.8), b < 3.5 ? 0.5 : 0)) : 1;
 
-    if (b > 11.2 && b < 11.5) this.petUntil = 0;
+    if (b > 12.4 && b < 12.5) this.petUntil = 0;
     const stroking = !this.o.still && ((this.hasPointer && this.overAlice()) || performance.now() < this.petUntil);
     this.petAmount = damp(this.petAmount, stroking ? 1 : 0, stroking ? 5 : 1.6, dt);
     // In bed nothing happens until the hand has really arrived.
-    const inBed = b > 10.9 && b < 11.38;
+    const inBed = b > 11.9 && b < 12.38;
     s.petted = this.petAmount * (inBed ? this.contact ** 3 : 1);
     s.side = damp(s.side, stroking && this.hasPointer && this.overAlice() ? clamp((this.pointer.x - 0.32) * 5, -1, 1) : 0.25, 4, dt);
 
     this.ray.setFromCamera(this.pointer, this.camera);
     const depth = this.camera.position.distanceTo(s.position) * 0.72;
     // Awake on the sill she has the snow to look at.
-    if (atDesk(b)) s.look.set(4, 0.6, -14); else s.look.copy(this.hasPointer && b > 11.5 ? this.ray.ray.at(depth, this.w) : this.camera.position);
+    if (atDesk(b)) s.look.set(4, 0.6, -14); else s.look.copy(this.hasPointer && b > 12.5 ? this.ray.ray.at(depth, this.w) : this.camera.position);
     this.alice.update(snap ? 10 : dt, t);
     if (!atDesk(b)) this.contact = this.hand.update(this.camera, this.alice.cheek(this.a), stroking && inBed, s.side, snap ? 10 : dt, t);
   }
@@ -579,7 +584,7 @@ export class World {
     if (i >= 0) { const n = ACT_AT[i]!, m = MODEL[ACTS[i]!]; s.look.lerp(this.v.set(m === undefined ? SLAB.x - 0.1 : SPOTS[m]![0], SLAB.top + 0.1, SLAB.z), pulse(b, n - 0.16, n + 0.36, 0.1) * 0.85); }
 
     // Coffee, now and then. A sip that has begun is always finished, and the mug is only ever where his hand is.
-    const sip = this.sip, may = ((b > 0.62 && b < 0.95) || (b > 13.75 && b < 14.4)) && !still;
+    const sip = this.sip, may = ((b > 0.62 && b < 0.95) || (b > 14.75 && b < 15.4)) && !still;
     if (snap) sip.p = -1;
     if (sip.p >= 0) { sip.p += (dt / 5.4) * (may ? 1 : 2); if (sip.p >= 1) { sip.p = -1; sip.wait = 4.5; } }
     else if (may && (sip.wait -= dt) <= 0) sip.p = 0;
@@ -606,7 +611,7 @@ export class World {
     mug.position.set(COFFEE[0], COFFEE[1], COFFEE[2]);
     if (held > 0) mug.position.lerp(this.taha.fingers(this.v).sub(HANDLE), held);
     mug.rotation.x = p < 0 ? 0 : ramp(p, 0.42, 0.49) * (1 - ramp(p, 0.54, 0.61)) * 0.5;
-    mug.visible = this.room.steam.visible = !(b > 4.5 && b < 5.5);
+    mug.visible = this.room.steam.visible = !(b > 5.5 && b < 6.5);
     this.room.steam.position.set(mug.position.x, mug.position.y + 0.1, mug.position.z);
     this.room.steam.rotation.y = Math.atan2(this.camera.position.x - mug.position.x, this.camera.position.z - mug.position.z);
   }
@@ -614,9 +619,12 @@ export class World {
   /** What everybody said, and at the very end what the visitor says. */
   private poseNotes(b: number, dt: number, t: number) {
     this.land.visitor.hit.getWorldPosition(this.lit);
-    const [first, ...rest] = this.solving, now = Math.round(b) - 2, done = [...rest.slice(0, 6), rest[7]!];
-    if (this.notes.group.visible) this.notes.update({ beat: b, sorted: first!, solved: done, now: now < 6 ? now : now > 9 && now < 12 ? 6 : -1, window: this.lit, city: b < 0.6 }, this.o.still ? 11 : t);
-    this.letter.update(ramp(b, 14.72, 14.94), this.camera, this.lit, dt, t, this.o.still);
+    const of = (a: Act) => ACTS.indexOf(a), here = CHAPTERS[Math.round(b)]!;
+    if (this.notes.group.visible) this.notes.update({
+      beat: b, sorted: this.solving[of('notes')]!, solved: GROUPS.map((a) => this.solving[of(a)]!), now: GROUPS.indexOf(here === 'records' ? 'board' : (here as Act)),
+      wall: track(WALL, b), turned: this.reached[of('root')]!, laid: track(LAID, b), window: this.lit, city: b < 0.6,
+    }, this.o.still ? 11 : t);
+    this.letter.update(ramp(b, 15.72, 15.94), this.camera, this.lit, dt, t, this.o.still);
   }
   /** The visitor's own sheet, as it is being written, and on its way. */
   write(text: string) { this.letter.write(text); }
@@ -631,6 +639,7 @@ export class World {
       const pc = this.v.set(-0.62 - SLAB.x, 0.36, -1.555 - SLAB.z), kit = u('kit');
       this.platform.update({ out: track(OUT, b), joined: ramp(u('pages'), 0.26, 0.76), styled: smooth((kit - 0.4) / 0.52), door: u('gate'), under: u('under'), sunk: track(SUNK, b), landing }, { at: pc, turn: 0.2 });
     }
+    if (this.links.group.visible) this.links.update({ down: track(DOCK, b), joined: this.solving[ACTS.indexOf('link')]!, near: Math.max(ramp(0.52 - Math.abs(b - ACT_AT[ACTS.indexOf('link')]!), 0, 0.1), ramp(b, 14.6, 14.8) * 0.5) }, this.o.still ? 6 : t, this.o.still);
     if (this.problems.group.visible) {
       const lean = track(LEAN, b);
       this.problems.all.forEach(({ group }, i) => {
@@ -647,7 +656,7 @@ export class World {
       });
       const s = (a: Act) => this.solving[ACTS.indexOf(a)]!;
       // Only what is being talked about keeps moving; at the very end all of it does.
-      const near = this.problems.all.map((_, i) => Math.max(ramp(b, 13.6, 13.8), ...ACTS.map((a, n) => (MODEL[a] === i ? ramp(0.56 - Math.abs(b - ACT_AT[n]!), 0, 0.1) : 0))));
+      const near = this.problems.all.map((_, i) => Math.max(ramp(b, 14.6, 14.8), ...ACTS.map((a, n) => (MODEL[a] === i ? ramp(0.56 - Math.abs(b - ACT_AT[n]!), 0, 0.1) : 0))));
       this.problems.update(dream ? NOTHING : [s('ship'), s('rules'), s('board')], dream ? 0 : u('records'), this.o.still ? 0.7 : t, near);
     }
     this.poseHands(b);
@@ -664,6 +673,8 @@ export class World {
     const on = (x: number, y: number, z: number) => at.set(SLAB.x + x, SLAB.base + y, SLAB.z + z);
     // One sweep of the arm over everything that lies there.
     if (act === 'notes') hand.work(near, camera, on(lerp(0.4, 0.0, k), 0.03, lerp(0.12, -0.06, k)), [-0.9, -0.2, -0.38], [-0.12, -0.98, 0.15]);
+    // He turns one of them over; the rest follow.
+    if (act === 'root') { const go = ramp(u, 0, 0.15) * (1 - ramp(u, 0.27, 0.44)); hand.work(go, camera, this.notes.first(at).add(this.v.set(0.03 - ramp(u, 0.13, 0.3) * 0.06, -0.012, 0.02)), [-0.42, 0.86, -0.3], [-0.5, -0.2, -0.84]); }
     if (act === 'pages') hand.work(near, camera, on(lerp(0.508, 0.455, k), 0.09, 0.05), [-0.42, -0.22, -0.88], [-0.86, -0.3, 0.42]);
     if (act === 'kit') {
       // Down with the die, a moment of weight, and up again.
@@ -717,7 +728,7 @@ export class World {
       // Never across the text on the left.
       const half = (mesh.geometry as PlaneGeometry).parameters.width / 2 / (far * tan * this.camera.aspect), left = this.v.copy(mesh.position).project(this.camera).x - half;
       const edge = (1 - ramp(this.v.x + half, 0.9, 1.02)) * (1 - ramp(this.v.y, 0.74, 0.86)), clear = (this.camera.aspect < 1.2 ? 1 : ramp(left, -0.36, -0.22)) * (big && lean > 0.5 ? 1 : edge);
-      const shown = w.spare ? clamp((performance.now() - w.born) / 350) : ramp(b, big ? 8.55 : 8.6 + (i % 7) * 0.12, big ? 8.8 : 8.9 + (i % 7) * 0.12);
+      const shown = w.spare ? clamp((performance.now() - w.born) / 350) : ramp(b, big ? 10.51 : 10.54 + (i % 7) * 0.06, big ? 10.64 : 10.69 + (i % 7) * 0.06);
       if (w.spare) mesh.scale.setScalar(0.4 + 0.6 * smooth(shown));
       uSeen.value = clamp((far - 1.6) / 1.4) * clamp((big ? 30 : 21) - far, 0, 6) / 6 * shown * clear * (big ? 1 : 0.5 - 0.32 * lean);
     });
@@ -734,7 +745,7 @@ const isDream = (b: number) => SHOTS[shotAt(b)]!.place === 'dream', atDesk = (b:
 const MODEL: Partial<Record<Act, number>> = { ship: 0, rules: 1, records: 2, board: 2 };
 /** Acts that wait for a hand, and how many seconds each takes when somebody asks for it. */
 const REACHED = new Set<Act>(['notes', 'pages', 'kit', 'gate', 'rules', 'board']);
-const PACE: Record<Act, number> = { notes: 3.4, pages: 2.6, kit: 3, gate: 3, under: 6.5, ship: 1.7, rules: 3, records: 4.5, board: 3.4 };
+const PACE: Record<Act, number> = { notes: 3.4, root: 3.6, link: 3.8, pages: 2.6, kit: 3, gate: 3, under: 6.5, ship: 1.7, rules: 3, records: 4.5, board: 3.4 };
 /** Where the four big thoughts hang at the end, in half-screen heights from the middle of the picture. */
 const LINES = [[-0.3, 0.68], [0.34, 0.4], [-0.3, 0.12], [0.3, -0.16]] as const;
 /** The mug at his mouth, and his hand on its handle. */

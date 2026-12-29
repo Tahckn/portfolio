@@ -45,6 +45,10 @@ a { color: inherit; }
 .tools svg { width: 1.35rem; height: 1.35rem; fill: currentColor; }
 .tools .wave, .tools .mute { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 #sound[aria-pressed='false'] .wave, #sound[aria-pressed='true'] .mute { display: none; }
+/* On the ordinary page the words scroll under it. Its edge wears the visitor's colour. */
+.plain .bar, :root:not(.js) .bar { padding-block: 0.4rem; background: var(--night); border-bottom: 2px solid var(--thread); pointer-events: auto; }
+.plain, :root:not(.js) { scroll-padding-top: 4rem; }
+:is(.plain, :root:not(.js)) #hero { padding-top: 7rem; }
 .skip { position: fixed; z-index: 9; top: 0.75rem; left: 50%; translate: -50% -200%; background: var(--paper); color: var(--night); padding: 0.7rem 1.2rem; border-radius: 99px; }
 .skip:focus { translate: -50% 0; }
 
@@ -65,13 +69,22 @@ a { color: inherit; }
 .js:not(.plain) #hero, .js:not(.plain) #end { height: 100lvh; }
 .js:not(.plain) .is-act { height: 150lvh; }
 .js:not(.plain) :is(#gate, #kit) { height: 135lvh; }
-.js:not(.plain) :is(#under, #records, #board) { height: 175lvh; }
+.js:not(.plain) :is(#under, #link, #records, #board) { height: 175lvh; }
+.js:not(.plain) #root { height: 210lvh; }
 .js:not(.plain) #stuck { height: 200lvh; }
-.js:not(.plain) #dream { height: 210lvh; }
-.js:not(.plain) #crush { height: 160lvh; }
+.js:not(.plain) #dream { height: 240lvh; }
 .js:not(.plain) #purr { height: 190lvh; }
 .js:not(.plain) #whole { height: 150lvh; }
 .js:not(.plain) .is-act .panel { width: min(22.5rem, 27vw); }
+/* How he got here: one stop after the other on a line. */
+.path { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0 0 1.4rem; padding: 0; list-style: none; font-size: .78rem; line-height: 1.25; }
+.path li { position: relative; padding: .95rem .5rem 0 0; color: var(--path-dim, rgb(242 236 223 / .78)); }
+.path li::before { content: ''; position: absolute; top: .22rem; left: 0; right: 0; height: 1px; background: currentColor; opacity: .45; }
+.path li:last-child::before { right: auto; width: .5rem; }
+.path li::after { content: ''; position: absolute; top: 0; left: 0; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.path li:last-child::after { background: var(--thread-lit); }
+.path b { display: block; font-weight: 700; color: #f2ecdf; }
+.path span { display: block; }
 .is-act h2 { font-size: clamp(1.9rem, 2.75vw, 2.9rem); line-height: 1; }
 .js:not(.plain) #story { position: relative; z-index: 2; pointer-events: none; }
 .js:not(.plain) .panel { position: fixed; left: var(--edge); top: 50%; translate: 0 -50%; width: min(27.5rem, 34vw); color: var(--paper); }
@@ -80,17 +93,22 @@ a { color: inherit; }
 .js:not(.plain) .panel.on > * { will-change: transform, opacity; }
 .js:not(.plain) .panel.on :is(a, button, input) { pointer-events: auto; }
 .plain :is(#world, #shade, #mist) { display: none; }
+/* A picture without words, and an answer that points at the picture. */
+:is(.plain, :root:not(.js)) :is(.is-wordless, #board .turn) { display: none; }
 
 h1 { font: 700 clamp(4.4rem, 13.2vw, 13rem)/0.78 var(--display); letter-spacing: -0.01em; margin-left: -0.03em; }
 h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: balance; }
 .text { margin-top: 1.15rem; text-wrap: pretty; }
 .js:not(.plain) .is-open .panel { top: auto; bottom: clamp(2rem, 6vh, 4rem); translate: none; width: min(46rem, 92vw); max-width: none; }
 .line { margin-top: clamp(2.2rem, 4.6vw, 4.4rem); font-size: clamp(1.2rem, 1.75vw, 1.6rem); line-height: 1.35; font-weight: 500; max-width: 25em; text-wrap: balance; }
-/* Nothing to listen to without the scene. */
-:root:not(.js) :is(.begin, #sound), .plain :is(.begin, #sound) { display: none !important; }
+/* Nothing to listen to, and nobody to pet, without the scene. */
+:is(.plain, :root:not(.js)) :is(.begin > :not(a), #sound, #pet) { display: none; }
 .begin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; margin-top: 1.8rem; font-weight: 600; }
-.begin button { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 3rem; padding: 0 1.35rem 0 1.1rem; border-radius: 99px; background: var(--thread); color: #140500; font-weight: 700; transition: background-color 0.2s; }
-.begin button:hover { background: #ffa477; }
+/* The work first, for those who came to judge it; the sound is an extra. */
+.begin :is(a, button) { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 3rem; padding: 0 1.35rem 0 1.1rem; border: 2px solid currentColor; border-radius: 99px; font-weight: 700; transition: background-color 0.2s, color 0.2s, border-color 0.2s; }
+.begin button:hover { background: var(--paper); border-color: var(--paper); color: var(--night); }
+.begin a { padding: 0 1.6rem; background: var(--thread); border-color: var(--thread); color: #140500; text-decoration: none; }
+.begin a:hover { background: #ffa477; border-color: #ffa477; }
 .begin svg { width: 1.35rem; height: 1.35rem; fill: currentColor; }
 .begin .wave { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .begin .mute { display: none; }
@@ -109,11 +127,14 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .js:not(.plain) .turn.done .result { opacity: 1; translate: 0 0; transition-delay: 0.25s; }
 .js:not(.plain) .turn.done .fix { opacity: 0; translate: 0 -0.4rem; pointer-events: none !important; }
 .js:not(.plain) .turn.busy:not(.done) .fix { opacity: 0.35; }
-.plain .fix, :root:not(.js) .fix { display: none; }
+:is(.plain, :root:not(.js)) .turn { display: block; }
+.plain .fix:not(.swatches), :root:not(.js) .fix { display: none; }
 /* Three colours to choose from, as buttons made of the same part. */
 .swatches { display: flex; gap: 0.7rem; }
 .swatches button { width: 4.2rem; height: 2.75rem; border-radius: 99px; background: var(--c); border: 3px solid transparent; background-clip: padding-box; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent); transition: scale 0.2s, box-shadow 0.2s; }
 .swatches button:hover { scale: 1.06; box-shadow: 0 0 0 3px var(--c); }
+.plain .swatches { margin-bottom: 1.3rem; }
+.plain .swatches [aria-pressed='true'] { box-shadow: 0 0 0 3px var(--paper); }
 /* What it is made with: quiet, for those who can read it. */
 .made { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.68rem; margin-top: 1.25rem; padding-top: 0.95rem; border-top: 1px solid rgb(242 235 221 / 0.16); font-size: 0.86rem; font-weight: 500; line-height: 1.2; color: rgb(242 235 221 / 0.74); }
 .made li { display: inline-flex; align-items: center; gap: 0.32rem; }
@@ -126,8 +147,9 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .note input::placeholder { color: rgb(43 33 25 / 0.62); }
 .note button { min-height: 3.2rem; padding: 0 1.5rem; border-radius: 99px; background: var(--thread); color: #140500; font-weight: 700; transition: background-color 0.2s; }
 .note button:hover { background: var(--thread-lit); }
-.js:not(.plain) .links .mail { background: none; border-color: currentColor; color: inherit; }
-.plain .note, :root:not(.js) .note { display: none; }
+/* One filled button is enough where the form is there. */
+.js .links .mail { background: none; border-color: currentColor; color: inherit; }
+:root:not(.js) .note { display: none; }
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
 .links a { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.35rem; border-radius: 99px; font-weight: 650; text-decoration: none; border: 2px solid currentColor; transition: background-color 0.2s, color 0.2s, border-color 0.2s; }
 .links a:hover { background: var(--paper); border-color: var(--paper); color: var(--night); }
@@ -139,6 +161,8 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
 .marks { position: fixed; z-index: 4; right: calc(var(--edge) - 0.9rem); top: 50%; translate: 0 -50%; color: var(--fg); transition: color 0.5s, opacity 0.4s; display: none; }
 .js:not(.plain) .marks { display: block; }
 .marks ol { position: relative; }
+/* A dusk of its own, no wider than the knots: notes and lettering in the picture pass behind it. */
+.marks::before { content: ''; position: absolute; right: 0.6rem; top: 0.5rem; bottom: 0.5rem; width: 1.5rem; border-radius: 99px; background: rgb(3 9 12 / 0.8); box-shadow: 0 0 0.9rem 0.25rem rgb(3 9 12 / 0.5); }
 .marks ol::before { content: ''; position: absolute; right: 1.31rem; top: 1.4rem; bottom: 1.4rem; width: 2px; background: color-mix(in srgb, var(--fg) 30%, transparent); }
 .marks ol::after { content: ''; position: absolute; right: 1.31rem; top: 1.4rem; bottom: 1.4rem; width: 2px; background: var(--thread-lit); transform-origin: top; transform: scaleY(var(--done, 0)); }
 .marks a { position: relative; display: flex; justify-content: flex-end; align-items: center; height: 2.75rem; padding-right: 2.75rem; text-decoration: none; }
@@ -189,11 +213,13 @@ h2 { font: 640 clamp(2.5rem, 4.1vw, 4.1rem)/0.95 var(--display); text-wrap: bala
   .made { margin-top: 0.95rem; padding-top: 0.75rem; }
   .bar { padding-block: 0.6rem; }
   .tools > * { padding: 0 0.7rem; }
-  .marks { right: 0; top: 36%; }
+  /* Between the bar and the words, and narrower than the margin the words keep. */
+  .marks { right: 0; top: 4rem; translate: none; }
+  .marks::before { right: 0.1rem; top: 0.3rem; bottom: 0.3rem; width: 1.1rem; box-shadow: 0 0 0.6rem 0.1rem rgb(3 9 12 / 0.5); }
   .marks span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .marks a { height: 2.1rem; padding-right: 2.2rem; }
-  .marks ol::before, .marks ol::after { right: 0.84rem; top: 1rem; bottom: 1rem; }
-  .marks a::after { right: 0.53rem; width: 0.65rem; height: 0.65rem; }
+  .marks a { height: clamp(1.7rem, (58svh - 4rem) / var(--n), 2.75rem); padding-right: 2.75rem; }
+  .marks ol::before, .marks ol::after { right: 0.59rem; top: 1rem; bottom: 1rem; }
+  .marks a::after { right: 0.33rem; width: 0.65rem; height: 0.65rem; }
   .toast { top: 4.5rem; width: max-content; max-width: 88vw; text-align: center; font-size: 1.35rem; }
 }
 @media (max-height: 640px) and (min-width: 761px) and (min-aspect-ratio: 1/1) {
