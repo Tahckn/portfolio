@@ -39,7 +39,7 @@ Sitenin hikâyesi. Metinlerin güncel hali `src/content/tr.ts` ve `en.ts` içind
 | 12 | Alice | Sessizlik, mırıltı, açılan gözler. Ziyaretçi onu sevebiliyor. |
 | 13 | Kayıtlar | Bekleyen günler birikiyor, “evrak bekliyor” kartlarının çoğu “araç bekliyor”a dönüyor. |
 | 14 | Tek ekran | O günler panoya diziliyor, iş hangi masadaysa orada ışık yanıyor. |
-| 15 | Hepsi | Akşam: plan, levha, üstündeki işler, arkasındaki bağlantılar ve kara bakan Alice. Başlık, kâğıtların arkasındaki cümlenin karşılığı: “Artık sistemler birbirinden haberdar.” |
+| 15 | Hepsi | Akşam: plan, levha, üstündeki işler, arkasındaki bağlantılar ve kara bakan Alice. Başlık, kâğıtların arkasındaki cümlenin karşılığı: “Sistemler artık birbirinden haberdar.” |
 | 16 | Sizin işiniz | Şafak. Ziyaretçi işini neyin zorlaştırdığını kâğıda yazıyor, kâğıt ışıklı pencereye uçuyor. E-posta taslağı bu cümleyle açılıyor; göndermek ona kalıyor. |
 
 Sahnedeki nesne metindeki şeyin kendisi olmalıdır: gemi anlatılıyorsa masada gemi durur. İlk kez bakan biri en çok bunun tutmadığı yerde koptu.
