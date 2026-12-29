@@ -19,6 +19,17 @@ a, button { color: inherit; font: inherit; }
 .intro h1 { font-size: clamp(4.5rem, 15vw, 14rem); font-weight: 750; line-height: 0.82; letter-spacing: -0.055em; }
 .intro p { font-size: clamp(1.2rem, 1.7vw, 1.55rem); line-height: 1.4; max-width: 22em; text-wrap: balance; }
 
+/* The road here, oldest first; the same line as in the story. */
+.path { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: clamp(1.5rem, 5vh, 3rem) 0 0; padding: 0; list-style: none; line-height: 1.35; }
+.path li { position: relative; padding: 1.5rem 1rem 0 0; color: rgb(236 231 219 / 0.8); }
+.path li::before { content: ''; position: absolute; top: 0.3rem; left: 0; right: 0; height: 1px; background: rgb(236 231 219 / 0.35); }
+.path li::after { content: ''; position: absolute; top: 0; left: 0; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #ece7db; }
+.path li:last-child::before { right: auto; width: 0.65rem; }
+.path li:last-child::after { background: #ff9a5c; }
+.path b { display: block; font-weight: 700; color: #ff9a5c; }
+.path span { display: block; }
+.path b + span { font-weight: 650; color: #ece7db; }
+
 .piece { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); align-items: end; gap: 2rem 4rem; min-height: 100svh; padding: clamp(3rem, 9vh, 6rem) var(--edge); background: var(--bg); color: var(--fg); }
 .piece:nth-of-type(even) { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
 .piece:nth-of-type(even) .view { order: 2; }
@@ -42,12 +53,12 @@ a, button { color: inherit; font: inherit; }
 .cases h3 { grid-column: 1; margin: 0; font-size: clamp(1.4rem, 2vw, 1.9rem); line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
 .cases dl { grid-column: 2; grid-row: 1 / span 4; margin: 0; display: grid; gap: 1.1rem; align-content: start; }
 .cases dl div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1rem; }
-.cases dt { color: rgb(236 231 219 / 0.62); font-weight: 600; }
+.cases dt { color: rgb(236 231 219 / 0.74); font-weight: 600; }
 .cases dd { margin: 0; max-width: 40rem; }
 /* What came of it, first: it is all most people read. */
 .cases .came { grid-column: 1; margin-top: 0.7rem; max-width: 26rem; font-weight: 600; line-height: 1.5; color: #f3d9a4; }
 .cases .said, .cases h3, .cases .came { align-self: start; }
-.cases .tech { font-size: 0.95rem; color: rgb(236 231 219 / 0.72); }
+.cases .tech { font-size: 1.0625rem; color: rgb(236 231 219 / 0.84); }
 .own { padding: clamp(3rem, 9vh, 6rem) var(--edge) 0; background: #010409; }
 .own p { margin-top: 0.8rem; }
 .cv ol { margin: 0; padding: 0; list-style: none; }
@@ -56,6 +67,11 @@ a, button { color: inherit; font: inherit; }
 .cv .when, .cv .note { color: rgb(236 231 219 / 0.72); }
 .cv .tools { margin-top: 2rem; max-width: 52rem; }
 @media (max-width: 760px) {
+  .path { grid-auto-flow: row; }
+  .path li { padding: 0 0 1.1rem 1.6rem; }
+  .path li::before { top: 0.6rem; left: 0.3rem; right: auto; bottom: -0.4rem; width: 1px; height: auto; }
+  .path li::after { top: 0.45rem; }
+  .path li:last-child::before { display: none; }
   .cases header, .cv header, .cases article, .cv li { grid-template-columns: minmax(0, 1fr); }
   .cases dl { grid-column: 1; grid-row: auto; margin-top: 1rem; }
   .cases dl div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }

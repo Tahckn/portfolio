@@ -1,6 +1,6 @@
 import { ICONS } from './icons';
 import { STAGES, type Act } from '../world/chapters';
-import { EMAIL, PROFILES, type Content, type Link } from './types';
+import { EMAIL, PROFILES, type Content, type Link, type Stop } from './types';
 
 /* Runs at build time only: every word ships as plain HTML. */
 
@@ -8,14 +8,17 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const paras = (list: string[]) => list.map((p) => `<p class="text">${esc(p)}</p>`).join('');
 const chapter = (id: string, inner: string, cls = '') => `<section class="chapter ${cls}" id="${id}"><div class="panel">${inner}</div></section>`;
 const h2 = (s: string) => `<h2>${esc(s)}</h2>`;
-const scene = (id: string, c: { title: string; body: string[] }) => chapter(id, h2(c.title) + paras(c.body));
+/** Without words of its own a chapter is only a picture, and an ordinary page leaves it out. */
+const scene = (id: string, c: { title: string; body: string[] }) => chapter(id, h2(c.title) + paras(c.body), c.body.length ? '' : 'is-wordless');
+/** The places he came through, oldest first. */
+const road = (stops: Stop[]) => `<ol class="path">${stops.map((x) => `<li><b>${esc(x.when)}</b><span>${esc(x.where)}</span><span>${esc(x.what)}</span></li>`).join('')}</ol>`;
 /** One colour to pick, or one thing to press, and then what came of it. */
 const act = (id: Act, c: Content) => {
   const d = c.acts[id];
   const ask = id === 'kit'
     ? `<div class="fix swatches" data-act="${id}" role="group" aria-label="${esc(d.fix)}">${c.colours.map(([name, tone, lit]) => `<button type="button" data-tone="${tone}" data-lit="${lit}" style="--c:${tone}" aria-label="${esc(name)}"></button>`).join('')}</div>`
     : `<button type="button" class="hint fix" data-act="${id}">${esc(d.fix)}</button>`;
-  return chapter(id, `${d.tag ? `<p class="tag"><span>${esc(d.tag)}</span></p>` : ''}${h2(d.title)}<p class="text">${esc(d.body)}</p><div class="turn">${ask}<p class="text result">${esc(d.result)}</p></div>${d.made ? `<ul class="made" aria-label="${esc(c.madeWith)}">${d.made.map((k) => (k === '→' ? '<li class="to">→</li>' : `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICONS[k].d}"/></svg>${esc(ICONS[k].name)}</li>`)).join('')}</ul>` : ''}`, 'is-act');
+  return chapter(id, `${d.tag ? `<p class="tag"><span>${esc(d.tag)}</span></p>` : ''}${d.path ? road(d.path) : ''}${h2(d.title)}<p class="text">${esc(d.body)}</p><div class="turn">${ask}<p class="text result">${esc(d.result)}</p></div>${d.made ? `<ul class="made" aria-label="${esc(c.madeWith)}">${d.made.map((k) => (k === '→' ? '<li class="to">→</li>' : `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICONS[k].d}"/></svg>${esc(ICONS[k].name)}</li>`)).join('')}</ul>` : ''}`, 'is-act');
 };
 const out = (l: Link) => `<a href="${l.href}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
 
@@ -49,17 +52,18 @@ export function renderStory(c: Content, base: string) {
 <canvas id="world" aria-hidden="true"></canvas>
 <div class="mist" id="mist" aria-hidden="true"></div><div class="shade" id="shade" aria-hidden="true"></div>
 <main id="story">
-${chapter('hero', `<h1>${esc(c.hero.name)}</h1><p class="line">${esc(c.hero.line)}</p><p class="begin"><button type="button" id="listen">${SPEAKER}${esc(c.hero.sound)}</button><span>${esc(c.hero.hint)}</span></p>`, 'is-open')}
+${chapter('hero', `<h1>${esc(c.hero.name)}</h1><p class="line">${esc(c.hero.line)}</p><p class="begin"><a href="${work}">${esc(c.bar.work)}</a><button type="button" id="listen">${SPEAKER}${esc(c.hero.sound)}</button><span>${esc(c.hero.hint)}</span></p>`, 'is-open')}
 ${act('notes', c)}
+${act('root', c)}
 ${act('pages', c)}
 ${act('kit', c)}
 ${act('gate', c)}
 ${act('under', c)}
+${act('link', c)}
 ${act('ship', c)}
 ${act('rules', c)}
 ${scene('stuck', c.stuck)}
 ${scene('dream', c.dream)}
-${chapter('crush', `<h2 class="unseen">${esc(c.crush.title)}</h2>`)}
 ${chapter('purr', h2(c.purr.title) + `<p class="text">${esc(c.purr.line)}</p><button type="button" class="hint" id="pet">${esc(c.purr.hint)}</button>`)}
 ${act('records', c)}
 ${act('board', c)}
@@ -68,7 +72,7 @@ ${chapter('end', `${h2(c.end.title)}<p class="text">${esc(c.end.body)}</p>
 <form class="note" id="note"><label class="unseen" for="worry">${esc(c.end.label)}</label><input id="worry" name="worry" type="text" maxlength="90" autocomplete="off" enterkeyhint="send" placeholder="${esc(c.end.hint)}"><button type="submit">${esc(c.end.send)}</button></form>
 <ul class="links"><li><a class="mail" href="mailto:${EMAIL}">${esc(c.end.write)}</a></li><li><a href="${work}">${esc(c.bar.work)}</a></li>${PROFILES.map((l) => `<li>${out(l)}</li>`).join('')}</ul>`, 'is-open')}
 </main>
-<nav class="marks" aria-label="${esc(c.chapters)}"><ol>${c.stages.map((x, i) => `<li><a href="#${STAGES[i]}"><span><b>${esc(x.time)}</b> ${esc(x.name)}</span></a></li>`).join('')}</ol></nav>
+<nav class="marks" aria-label="${esc(c.chapters)}" style="--n:${STAGES.length}"><ol>${c.stages.map((x, i) => `<li><a href="#${STAGES[i]}"><span><b>${esc(x.time)}</b> ${esc(x.name)}</span></a></li>`).join('')}</ol></nav>
 <p class="purring" id="purring" aria-hidden="true">${esc(c.purr.sound)}</p>
 <p class="toast" id="toast" role="status"></p>`;
 }
@@ -84,7 +88,7 @@ export function renderWork(c: Content, base: string) {
   return `
 <header class="top"><a class="name" href="${pathOf(c.locale, 'story', base)}">${esc(c.hero.name)}</a><nav><a href="${pathOf(c.locale, 'story', base)}">${esc(c.bar.story)}</a>${langLink(c, 'work', base)}</nav></header>
 <main>
-<section class="intro"><h1>${esc(w.heading)}</h1><p>${esc(w.intro)}</p></section>
+<section class="intro"><h1>${esc(w.heading)}</h1><p>${esc(w.intro)}</p>${road(w.path)}</section>
 <section class="cases" id="cases"><header><h2>${esc(w.cases.heading)}</h2><p>${esc(w.cases.intro)}</p></header>
 ${w.cases.list.map((k) => `<article><p class="said">${esc(k.tag)}</p><h3>${esc(k.work.name)}</h3><p class="came">${esc(k.work.changed)}</p><dl>${FIELDS.filter((f) => k.work[f]).map((f) => `<div class="${f}"><dt>${esc(w.cases.labels[f])}</dt><dd>${esc(k.work[f]!)}</dd></div>`).join('')}</dl></article>`).join('\n')}
 </section>

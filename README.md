@@ -1,8 +1,9 @@
 # tahckn.github.io/portfolio
 
-A portfolio about analysing how work gets done and building one system that fixes what makes it harder. Notes leave the lit windows of
-a city, land on a desk and are put side by side; two plain web pages become the slab everything else stands on, and with
-every step its notes go into what was built. The last sheet of paper is the visitor's own. `docs/senaryo.md` has the
+A portfolio about finding the cause behind what makes people's work harder and building the system that takes it away.
+Notes leave the lit windows of a city, land on a desk and are put side by side; turned over, they all show a piece of one
+sentence, and that sheet becomes the plan. Two plain web pages become the slab everything else stands on, outside systems
+are connected to it, and with every step its notes go into what was built. The last sheet of paper is the visitor's own. `docs/senaryo.md` has the
 reasoning (in Turkish).
 
 Three.js (WebGPU with a WebGL 2 fallback, shaders in TSL), Lenis, Vite and TypeScript. No models, textures or
@@ -21,8 +22,9 @@ npm run build    # type-check + static build into dist/
 | `src/content/tr.ts`, `en.ts` | All copy. Same shape, typed by `types.ts`. Rendered to plain HTML at build time. |
 | `src/content/icons.ts` | Marks of the tools that were used (Simple Icons, CC0), for the row under the text and the blocks under the slab. |
 | `src/world/story.ts` | The timeline: camera shots, blinks, weather, where things stand, Alice's cues, sound levels. |
-| `src/world/notes.ts` | What people said, from the windows to the board to the slab, and the visitor's own sheet. |
+| `src/world/notes.ts` | What people said, from the windows to the board, the one cause on the back of all of it, the plan it becomes, and the visitor's own sheet. |
 | `src/world/platform.ts` | The slab: the two pages, the die, the door, the blocks underneath, and the one colour the visitor picks. |
+| `src/world/links.ts` | What is outside: the port, partner companies, the ERP, their bridges, and the notifications that go out of the window. |
 | `src/world/problems.ts` | The work that stands on the slab, and the giants it turns into at night. |
 | `src/world/grid.ts` | The districts outside the window and how settled each of them is. |
 | `src/world/world.ts` | Puts the timeline on stage every frame. |
