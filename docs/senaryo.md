@@ -51,6 +51,15 @@ Sahnedeki nesne metindeki şeyin kendisi olmalıdır: gemi anlatılıyorsa masad
 - Mimari anlatılırken vurgu, altta çalışma yapılırken üstte işin akmaya devam etmesindedir.
 - Tek bir kişiye “o yaptı” diye atıf yapılmaz, birlikte yapılan iş de “ben yaptım” diye yazılmaz.
 
+## Ses
+
+- **Ne hareket ediyorsa o ses çıkarır.** Kâğıt, damga, taş, demir ve ahşap kendi sesini verir. Ses, hareketin kendi saatine bağlıdır (`src/world/cues.ts`), kaydırma hızlansa da birlikte kayar. Geri giderken ses çıkmaz.
+- **Vuruş üç parçadır:** sertliği söyleyen kısa bir çıt, gövdenin kendi tınısı, ardından küçük bir artık. Tek bir bip kullanılmaz.
+- **Her adım bir nota bırakır.** Hepsi bir arada açık bir akordur; akor “Hepsi” sahnesinde tamamlanır.
+- **Oda duyulur.** Masadaki sesler küçük, halılı bir odada; rüyadakiler duvarı olmayan bir yerde çınlar. Şehir camın arkasındayken boğuktur.
+- **Alice başlayınca her şey kesilir.** Azalmaz, kesilir.
+- Hazır ses dosyası yoktur, hepsi kodla üretilir.
+
 ## Sayılar nereden
 
 Sayı ancak kaynağı varsa yazılır. Değişirse iki dilde birden güncellenir.

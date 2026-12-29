@@ -234,7 +234,7 @@ async function start() {
 
   // Pointer: parallax, petting, the last window ------------------------------------------
   let pressed: [number, number] = [0, 0];
-  const lightUp = () => { say(copy.end.lit); sound.settle(); if (still) stage.render(); };
+  const lightUp = () => { say(copy.end.lit); sound.whole(); if (still) stage.render(); };
   const onPage = (e: Event) => !(e.target as Element).closest?.('a, button, input');
   addEventListener('pointermove', (e) => stage.setPointer(e.clientX, e.clientY), heed);
   addEventListener('pointerdown', (e) => { if (onPage(e)) { stage.setPointer(e.clientX, e.clientY, true); pressed = [e.clientX, e.clientY]; } }, heed);
@@ -322,8 +322,9 @@ async function start() {
       stage.target = beatAt(lenis!.scroll);
       stage.update(dt, now / 1000, !moving);
       paint(stage.beat);
-      sound.update({ wind: stage.wind, purr: stage.purring, chaos: stage.chaos, typing: stage.busy, nag: stage.nag });
-      if (stage.done > done) sound.settle();
+      sound.update({ wind: stage.wind, purr: stage.purring, chaos: stage.chaos, typing: stage.busy, nag: stage.nag, paper: stage.paper, outside: stage.outside });
+      for (const { sound: what, how } of stage.overheard()) if (what === 'chord') sound.whole(); else sound.hit(what, how);
+      if (stage.done > done) sound.settle(stage.done - 1);
       done = stage.done;
       turns();
       if (++frame % 6 === 0) { const h = stage.hover(); document.body.style.cursor = h === 'hand' ? 'none' : h === 'alice' ? 'grab' : h ? 'pointer' : ''; }

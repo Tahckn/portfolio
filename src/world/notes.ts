@@ -94,6 +94,11 @@ export interface NotesState {
 const WALL = { x: 0.7, y: 1.02, z: -1.6, size: 0.88 }, LIES = { x: SLAB.x, z: SLAB.z };
 /** The one he turns over: its column and its row. */
 const FIRST = { k: 6, j: 2 };
+/** When a sheet starts to turn and how long it takes, in parts of the chapter: his own first, the rest from there outwards. */
+export function turnsAt(k: number, j: number) {
+  const first = k === FIRST.k && j === FIRST.j;
+  return { first, from: first ? 0.14 : 0.26 + (Math.hypot(k - FIRST.k, (j - FIRST.j) * 0.8) / 8) * 0.38, long: first ? 0.16 : 0.18 };
+}
 
 export class Notes {
   readonly group = new Group();
@@ -225,8 +230,7 @@ export class Notes {
         // Up off the board, so that every one of them can be read; then over, from the one he touches outwards.
         const up = smooth(clamp(s.wall * 1.4 - r0 * 0.4));
         if (up > 0) {
-          const first = d.k === FIRST.k && d.j === FIRST.j, away = Math.hypot(d.k - FIRST.k, (d.j - FIRST.j) * 0.8) / this.rows;
-          const over = first ? ramp(s.turned, 0.14, 0.3) : ramp(s.turned, 0.26 + away * 0.38, 0.44 + away * 0.38), breath = (1 - flat) * (1 - s.laid);
+          const { from, long } = turnsAt(d.k, d.j), over = ramp(s.turned, from, from + long), breath = (1 - flat) * (1 - s.laid);
           const full = lerp(WALL.size, 1, s.laid);
           this.standing(d.k, d.j, 1 - flat, a, full);
           a.z += Math.sin(over * Math.PI) * 0.07 + Math.sin(t * 0.9 + r1 * 9) * 0.004 * breath;
