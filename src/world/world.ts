@@ -12,6 +12,7 @@ import { Hand } from './hand';
 import { buildLandscape } from './landscape';
 import { clamp, damp, glide, lerp, pulse, ramp, rng, smooth, track, wobble } from './math';
 import { ACT_AT, ACTS, CHAPTERS, GROUPS, type Act } from './chapters';
+import { CUES, type Cue } from './cues';
 import { Links } from './links';
 import { Letter, Notes } from './notes';
 import { DIE, GATE, OLD, Platform, SLAB, turnOf, uAccent, type Signs } from './platform';
@@ -19,7 +20,7 @@ import { Problems, uFear } from './problems';
 import { buildRoom, COFFEE, DESK, SEAT, type Room } from './room';
 import { uDawn, uDay, uGlow, uMoon, uNight, uSkyLow, uSkyTop, uTouch, uWind } from './sky';
 import {
-  ALICE, ARRIVE, CALL, CALM, CEILING, CHAIR, CHAOS, DOCK, DREAM_Y, EVENING, FLASH, GIANTS, LAID, LEAN, LIDS, MOODS, OUT, POINTER_FROM, PURR, SHADE, SHOTS, shotAt, SOLVE, SPOTS, SUNK, TALL_BACK, TALL_X, TO_WINDOW, WALL, type Stand,
+  ALICE, ARRIVE, CALL, CALM, CEILING, CHAIR, CHAOS, DOCK, DREAM_Y, EVENING, FLASH, GIANTS, LAID, LEAN, LIDS, MOODS, OUT, OUTSIDE, PAPER, POINTER_FROM, PURR, SHADE, SHOTS, shotAt, SOLVE, SPOTS, SUNK, TALL_BACK, TALL_X, TO_WINDOW, WALL, type Stand,
 } from './story';
 import { Taha } from './taha';
 
@@ -83,6 +84,9 @@ export class World {
   private solving = ACTS.map(() => 0);
   private lifted = [0, 0, 0];
   private sip = { p: -1, wait: 1 };
+  /** Where each cue's clock stood a frame ago, and what has been heard since somebody last asked. */
+  private clocks = CUES.map(() => 0);
+  private sounds: Cue[] = [];
   private pointer = new Vector2(0, 0);
   private aim = new Vector2(0, 0);
   private hasPointer = false;
@@ -292,6 +296,19 @@ export class World {
   started(i: number) { return this.reached[i]! > 0.02; }
   /** His hands are moving. */
   get busy() { return this.typing > 0.12 && atDesk(this.beat); }
+  /** How much paper is in the air, and whether one is out there with it. */
+  get paper() { return Math.max(track(PAPER, this.beat), Math.abs(this.beat - 7.25) < 0.24 ? ramp(this.solving[ACTS.indexOf('link')]!, 0.6, 0.9) * 0.9 : 0); }
+  get outside() { return track(OUTSIDE, this.beat); }
+  /** What has made a sound since the last time this was asked. */
+  overheard() { const all = this.sounds; this.sounds = []; return all; }
+  private listen(b: number, snap: boolean) {
+    CUES.forEach((cue, i) => {
+      const now = cue.act ? this.reached[ACTS.indexOf(cue.act)]! : b, before = this.clocks[i]!;
+      // Only on the way forward: undoing something is silent, and so is jumping past it.
+      if (!snap && before < cue.at && now >= cue.at && now - before < 0.5) this.sounds.push(cue);
+      this.clocks[i] = now;
+    });
+  }
   /** 0 … 1: how loud it is in his head, and how close the purring is. */
   get chaos() { return track(CHAOS, this.beat); }
   get purring() { return Math.max(track(PURR, this.beat), this.petAmount); }
@@ -421,6 +438,7 @@ export class World {
     this.poseWork(b, dt, t);
     this.poseTaha(b, dt, t, snap);
     this.poseThoughts(b, dt, t);
+    this.listen(b, snap);
   }
 
   private poseCity(b: number, dt: number) {
@@ -586,9 +604,12 @@ export class World {
     // Coffee, now and then. A sip that has begun is always finished, and the mug is only ever where his hand is.
     const sip = this.sip, may = ((b > 0.62 && b < 0.95) || (b > 14.75 && b < 15.4)) && !still;
     if (snap) sip.p = -1;
+    const drunk = sip.p;
     if (sip.p >= 0) { sip.p += (dt / 5.4) * (may ? 1 : 2); if (sip.p >= 1) { sip.p = -1; sip.wait = 4.5; } }
     else if (may && (sip.wait -= dt) <= 0) sip.p = 0;
     else if (!may) sip.wait = 0.5;
+    if (sip.p >= 0.2 && drunk < 0.2) this.sounds.push({ at: 0, sound: 'mug', how: { gain: 0.3, rate: 1.2, pan: -0.15 } });
+    if (sip.p >= 0.84 && drunk < 0.84) this.sounds.push({ at: 0, sound: 'mug', how: { pan: -0.15 } });
     const p = sip.p, up = p < 0 ? 0 : ramp(p, 0.23, 0.44) * (1 - ramp(p, 0.6, 0.8));
     if (p >= 0) {
       const mine = ramp(p, 0, 0.15) * (1 - ramp(p, 0.87, 1)), around = Math.sin(ramp(p, 0, 0.15) * Math.PI) + Math.sin(ramp(p, 0.87, 1) * Math.PI);

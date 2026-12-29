@@ -29,7 +29,9 @@ npm run build    # type-check + static build into dist/
 | `src/world/grid.ts` | The districts outside the window and how settled each of them is. |
 | `src/world/world.ts` | Puts the timeline on stage every frame. |
 | `src/world/{room,landscape,alice,taha,hand}.ts` | The set and the cast. |
-| `src/ui/{sound,purr}.ts` | The nightmare's noise, the silence, the purr. |
+| `src/ui/foley.ts` | What paper, wood, stone and iron sound like when they are touched, made sample by sample; and the echo of a room. |
+| `src/ui/{sound,purr}.ts` | The mix: where a sound is, how loud, what makes way for it. The nightmare's noise, the silence, the purr. |
+| `src/world/cues.ts` | Which movement makes which sound, on the clock of the thing that moves. |
 | `src/main.ts` | Scroll, panels, pointer. |
 | `src/work.ts` | The work page: cases, projects, short CV. |
 

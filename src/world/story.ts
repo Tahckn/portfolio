@@ -215,6 +215,10 @@ export const CEILING: Key<number>[] = [[10.485, 10], [10.993, 8.5], [11.475, 4.2
 
 /* Sound follows the same clock ------------------------------------------------------------- */
 export const CHAOS: Key<number>[] = [[10.46, 0], [10.612, 0.3], [10.993, 0.7], [11.297, 0.95], [11.449, 1], [11.47, 0]];
+/** Paper in the air: the notes over the roofs, the folders that go from desk to desk. The notifications add their own. */
+export const PAPER: Key<number>[] = [[0, 0.3], [0.5, 0.3], [0.58, 0], [9.6, 0], [9.8, 0.75], [10.16, 0.75], [10.22, 0], [14.6, 0], [14.8, 0.2], [15.4, 0.2], [15.46, 0]];
+/** In front of the window, or out in the open. */
+export const OUTSIDE: Key<number>[] = [[0.42, 1], [0.6, 0], [15.46, 0], [15.6, 1]];
 export const PURR: Key<number>[] = [[0.7, 0], [5.5, 0], [5.55, 0.16], [6.42, 0.16], [6.5, 0.05], [7.5, 0], [11.485, 0], [11.54, 1], [12.34, 0.85], [12.44, 0.08], [14.4, 0.08], [14.7, 0]];
 
 /** How dark the shade behind the text is, and how far the picture steps aside for it. */

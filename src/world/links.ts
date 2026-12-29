@@ -36,6 +36,8 @@ const HINGE = { y: 0.122, z: 0.0535 }, TIP = -1.572, WIDE = 0.046;
 const FALL = SLAB.base + HINGE.y - SLAB.top - 0.001, RUN = TIP - Z - HINGE.z, SLOPE = Math.atan2(FALL, RUN), LONG = Math.hypot(FALL, RUN);
 /** When each bridge starts to come down and how long that takes, in parts of the whole. */
 const FIRST = 0.03, APART = 0.16, TAKES = 0.24;
+/** And when each of them touches the slab. */
+export const LANDS = [0, 1, 2].map((i) => FIRST + i * APART + TAKES * 0.8);
 
 type V3 = [number, number, number];
 const METAL: V3 = [0.16, 0.2, 0.22], DARK: V3 = [0.035, 0.045, 0.052], CREAM: V3 = [0.56, 0.53, 0.46], STONE: V3 = [0.2, 0.195, 0.18], CRANE: V3 = [0.62, 0.25, 0.06];
@@ -419,7 +421,7 @@ export class Links {
     if (!this.group.visible) return;
     this.uT.value = still ? 6 : t % 6000;
     [0, 1, 2].forEach((i) => {
-      const high = 1 - clamp((s.down - i * 0.19) / 0.62), k = clamp((s.joined - FIRST - i * APART) / TAKES), land = FIRST + i * APART + TAKES * 0.8;
+      const high = 1 - clamp((s.down - i * 0.19) / 0.62), k = clamp((s.joined - FIRST - i * APART) / TAKES), land = LANDS[i]!;
       // It falls the last bit by its own weight, and settles.
       const fall = k < 0.8 ? (k / 0.8) ** 2.1 : 1 - Math.sin(((k - 0.8) / 0.2) * Math.PI) * 0.05;
       const since = s.joined - land, spark = smooth(clamp(since / 0.02 + 1)) * lerp(1.5, 0.2, smooth(clamp(since / 0.13)));
